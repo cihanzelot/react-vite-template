@@ -19,7 +19,7 @@ A minimal, modern, opinionated React foundation. It gives you a small, working b
 - oxlint (type-aware) for linting and oxfmt for formatting
 - knip to detect unused files, exports, and dependencies
 - `@` path alias mapped to `src/` (Vite + tsconfig)
-- pnpm with Node 24.x support and pnpm 12.11.2 pinned (`engines` + `engine-strict`)
+- pnpm with Node 26.x support and pnpm 12.11.2 pinned (`engines` + `engine-strict`)
 - GitHub Actions CI running lint, format check, types, tests (with enforced coverage), dead-code detection (knip), and a production build as a single job
 
 ## 🛠 Tech stack
@@ -73,10 +73,10 @@ These are deliberately omitted to keep the foundation small. A minimal baseline 
 
 Prerequisites:
 
-- Node.js **24.x** (any Node 24; major version pinned in `.nvmrc` and `engines.node`)
+- Node.js **26.x** (any Node 26; major version pinned in `.nvmrc` and `engines.node`)
 - pnpm **12.11.2** (pinned via `packageManager` in `package.json`)
 
-Corepack is bundled with Node.js 24 but disabled by default (since Node 23). Enable it to get the pinned pnpm version automatically:
+Corepack is bundled with Node.js 26 but disabled by default (since Node 23). Enable it to get the pinned pnpm version automatically:
 
 ```bash
 corepack enable
@@ -200,7 +200,7 @@ Organize `src/` however your app needs — the template only requires that entry
 - `pnpm update` — update dependencies within their semver ranges
 - `pnpm update --latest` — jump to the latest major versions, then review breaking changes
 - Dependabot handles **minor/patch** updates weekly and security patches daily (`.github/dependabot.yml`); major versions are bumped by hand in `chore/` branches
-- The Node.js major version (24.x) and the pnpm version are pinned in `engines`, `.nvmrc`, and the `packageManager` field. To change them, update all three together; Corepack will pick up the new pnpm version from `packageManager`.
+- The Node.js major version (26.x) and the pnpm version are pinned in `engines`, `.nvmrc`, and the `packageManager` field. To change them, update all three together; Corepack will pick up the new pnpm version from `packageManager`.
 
 ## 📄 License
 
