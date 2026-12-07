@@ -125,6 +125,7 @@ This template uses pnpm 12.26.0 and the repository is tested with pnpm. Switchin
 ## 🧪 Testing
 
 - **Vitest** runs in the **happy-dom** environment (chosen for speed over `jsdom`; if a library needs richer browser behavior — e.g. certain media or canvas APIs — switch to `jsdom` with `pnpm add -D jsdom` and `environment: "jsdom"` in `vitest.config.ts`)
+- **happy-dom v21** defaults disable CSS file loading and iframe page loading by default (SSRF prevention). To restore the old behavior, pass `{ enableCSSFileLoading: true, enableIframePageLoading: true }` as browser settings (e.g. `new Window({ settings })`)
 - **@testing-library/react** for rendering and querying components
 - **@testing-library/jest-dom** adds DOM matchers (loaded via `src/test/setup.ts`, which also runs `cleanup` after each test)
 - Coverage is enforced with `pnpm run test:coverage` — minimum thresholds (statements, branches, functions, lines) are set in `vitest.config.ts` and the run fails when they are not met
