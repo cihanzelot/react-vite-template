@@ -28,7 +28,8 @@
     "test:coverage": "vitest run --coverage",
     "fix": "pnpm lint:fix && pnpm format",
     "preview": "vite preview",
-    "knip": "knip"
+    "knip": "knip",
+    "audit": "pnpm audit"
   },
   "dependencies": {
     "react": "^19.3.1",
