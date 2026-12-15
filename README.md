@@ -12,7 +12,7 @@ A minimal, modern, opinionated React foundation. It gives you a small, working b
 ## ✨ Features
 
 - React 19 with `React.StrictMode` and the React Compiler (experimental — automatic memoization)
-- App-level error boundary (`react-error-boundary`) and stale-chunk recovery (`vite:preloadError`)
+- App-level error boundary (`react-error-boundary`), plus a documented `vite:preloadError` recovery pattern for code-split apps
 - Vite 8 dev server and optimized production builds
 - Strict TypeScript with a solution-style tsconfig (app + node projects)
 - Tailwind CSS v4 via the `@tailwindcss/vite` plugin (CSS-first, no `tailwind.config.js`)
@@ -49,8 +49,7 @@ Exact installed versions are locked in `pnpm-lock.yaml`; the semver ranges in `p
 ## ✅ What's included?
 
 - A working starter app: `src/main.tsx`, `src/App.tsx`, `src/AppErrorBoundary.tsx`, `src/index.css`
-- Stale-chunk recovery logic (`src/vite-preload.ts`) wired into the app entry
-- Passing sample tests (`src/App.test.tsx`, `src/AppErrorBoundary.test.tsx`, `src/vite-preload.test.ts`) and Vitest setup (`src/test/setup.ts`)
+- Passing sample tests (`src/App.test.tsx`, `src/AppErrorBoundary.test.tsx`) and Vitest setup (`src/test/setup.ts`)
 - Build/test config: `vite.config.ts`, `vitest.config.ts`, solution-style `tsconfig.json` (references `tsconfig.app.json` + `tsconfig.node.json`)
 - Tooling config: `.oxlintrc.json`, `.oxfmtrc.json`, `knip.json`
 - Environment pinning: `.nvmrc`, `.npmrc` (`engine-strict=true`), `packageManager` field
@@ -203,7 +202,7 @@ Two more useful APIs: `resetKeys` (reset automatically when keys change) and the
 
 ### Stale chunks
 
-When a deployment removes chunks that an open tab still references, dynamic imports fail with `Failed to fetch dynamically imported module`. `src/main.tsx` listens for Vite's `vite:preloadError` event and reloads the page to recover — at most once per 10-second window. The cooldown logic (including corrupt and future-timestamp handling) lives in `src/vite-preload.ts` and is unit-tested. The cooldown prevents reload loops when a chunk is permanently missing; the error boundary then shows the fallback.
+When a deployment removes chunks that an open tab still references, dynamic imports fail with `Failed to fetch dynamically imported module`. The starter has no dynamic imports, so the template ships no recovery listener — but a failed lazy import still lands in `AppErrorBoundary`, so you get the fallback instead of a white screen.
 
 For code splitting in your own app, pair `React.lazy` with `Suspense`, keeping the **boundary outside** the `Suspense` boundary so it also catches rejected chunk loads:
 
@@ -215,9 +214,27 @@ For code splitting in your own app, pair `React.lazy` with `Suspense`, keeping t
 </AppErrorBoundary>
 ```
 
+To recover automatically from stale chunks, add a `vite:preloadError` listener to your app entry. The cooldown prevents reload loops when a chunk is permanently missing; corrupt stamps are treated as absent and future stamps (clock change) as stale, so recovery is never blocked forever:
+
+```ts
+const RELOAD_KEY = "vite-preload-reload";
+const COOLDOWN_MS = 10_000;
+
+window.addEventListener("vite:preloadError", (event) => {
+  event.preventDefault(); // keep Vite from re-throwing the error
+  const now = Date.now();
+  const last = Number(sessionStorage.getItem(RELOAD_KEY)) || 0;
+  if (last > 0 && now - last >= 0 && now - last < COOLDOWN_MS) {
+    return; // recently reloaded — don't loop
+  }
+  sessionStorage.setItem(RELOAD_KEY, String(now));
+  window.location.reload();
+});
+```
+
 Deployment notes (from the [Vite docs](https://vite.dev/guide/build#load-error-handling)): serve the HTML with `Cache-Control: no-cache` so users do not keep referencing deleted chunks, and optionally keep the previous deployment's chunks for a transition period. Browsers with retriable module loading can retry the import without a reload; the reload path remains the universal fallback.
 
-To verify the cooldown end-to-end in a real browser: temporarily add a `lazy()` import, run `pnpm build && pnpm preview`, delete one chunk from `dist/`, and load the page.
+To verify the cooldown end-to-end in a real browser after wiring the listener: temporarily add a `lazy()` import, run `pnpm build && pnpm preview`, delete one chunk from `dist/`, and load the page.
 
 - **Session A (one tab):** triggering the failing import should reload exactly once; a second failure within 10 s must not reload (the boundary fallback shows instead). After 10 s, a further failure may reload again.
 - **Session B (a new browser window — not a duplicated tab, which copies sessionStorage):** the failing import should reload again, proving the guard is scoped to the tab session.
@@ -238,10 +255,8 @@ To verify the cooldown end-to-end in a real browser: temporarily add a `lazy()` 
 │   ├── App.tsx                # Starter app
 │   ├── AppErrorBoundary.tsx   # App-level error boundary
 │   ├── AppErrorBoundary.test.tsx
-│   ├── vite-preload.ts        # Stale-chunk reload cooldown
-│   ├── vite-preload.test.ts
 │   ├── index.css              # Tailwind entry point
-│   └── main.tsx               # React entry (StrictMode, error boundary, chunk recovery)
+│   └── main.tsx               # React entry (StrictMode, error boundary)
 ├── index.html                 # HTML shell (title/description are placeholders)
 ├── knip.json                  # knip configuration
 ├── tsconfig.json              # Solution-style root (app + node references)
