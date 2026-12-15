@@ -1,0 +1,100 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { AppErrorBoundary } from "@/AppErrorBoundary";
+
+function makeThrowingChild() {
+  const state = { throws: true };
+
+  function Child() {
+    if (state.throws) {
+      throw new Error("Test boom");
+    }
+    return <p>Child rendered</p>;
+  }
+
+  return {
+    Child,
+    stopThrowing: () => {
+      state.throws = false;
+    },
+  };
+}
+
+describe("AppErrorBoundary", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("renders children when nothing throws", () => {
+    const { Child, stopThrowing } = makeThrowingChild();
+    stopThrowing();
+
+    render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+
+    expect(screen.getByText("Child rendered")).toBeInTheDocument();
+  });
+
+  it("shows an accessible fallback when a child throws", () => {
+    const { Child } = makeThrowingChild();
+
+    render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Something went wrong" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the thrown error in development", () => {
+    const { Child } = makeThrowingChild();
+
+    render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+
+    expect(screen.getByText(/Test boom/)).toBeInTheDocument();
+  });
+
+  it("hides the thrown error outside development", () => {
+    vi.stubEnv("DEV", false);
+    const { Child } = makeThrowingChild();
+
+    render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(/Test boom/)).not.toBeInTheDocument();
+  });
+
+  it("retry re-renders the children and removes the fallback", async () => {
+    const user = userEvent.setup();
+    const { Child, stopThrowing } = makeThrowingChild();
+
+    render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    stopThrowing();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(screen.getByText("Child rendered")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
