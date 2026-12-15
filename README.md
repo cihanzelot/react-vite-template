@@ -217,6 +217,11 @@ For code splitting in your own app, pair `React.lazy` with `Suspense`, keeping t
 
 Deployment notes (from the [Vite docs](https://vite.dev/guide/build#load-error-handling)): serve the HTML with `Cache-Control: no-cache` so users do not keep referencing deleted chunks, and optionally keep the previous deployment's chunks for a transition period. Browsers with retriable module loading can retry the import without a reload; the reload path remains the universal fallback.
 
+To verify the cooldown end-to-end in a real browser: temporarily add a `lazy()` import, run `pnpm build && pnpm preview`, delete one chunk from `dist/`, and load the page.
+
+- **Session A (one tab):** triggering the failing import should reload exactly once; a second failure within 10 s must not reload (the boundary fallback shows instead). After 10 s, a further failure may reload again.
+- **Session B (a new browser window — not a duplicated tab, which copies sessionStorage):** the failing import should reload again, proving the guard is scoped to the tab session.
+
 ## 📁 Project structure
 
 ```
