@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppErrorBoundary } from "@/AppErrorBoundary";
@@ -22,7 +22,14 @@ function makeThrowingChild() {
 }
 
 describe("AppErrorBoundary", () => {
+  beforeEach(() => {
+    // React logs errors caught by an error boundary in dev mode;
+    // these tests trigger them on purpose — keep the output clean.
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });
 
