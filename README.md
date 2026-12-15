@@ -11,7 +11,8 @@ A minimal, modern, opinionated React foundation. It gives you a small, working b
 
 ## ✨ Features
 
-- React 19 with `React.StrictMode`
+- React 19 with `React.StrictMode` and the React Compiler (experimental — automatic memoization)
+- App-level error boundary (`react-error-boundary`) and stale-chunk recovery (`vite:preloadError`)
 - Vite 8 dev server and optimized production builds
 - Strict TypeScript with a solution-style tsconfig (app + node projects)
 - Tailwind CSS v4 via the `@tailwindcss/vite` plugin (CSS-first, no `tailwind.config.js`)
@@ -24,28 +25,32 @@ A minimal, modern, opinionated React foundation. It gives you a small, working b
 
 ## 🛠 Tech stack
 
-| Technology                | Purpose                           |
-| ------------------------- | --------------------------------- |
-| React / react-dom         | UI library                        |
-| Vite                      | Dev server and build tool         |
-| TypeScript                | Type safety (`strict: true`)      |
-| Tailwind CSS              | Styling                           |
-| Vitest                    | Unit testing                      |
-| happy-dom                 | Browser environment for tests     |
-| @testing-library/react    | Component testing helpers         |
-| @testing-library/jest-dom | DOM matchers for Vitest           |
-| oxlint                    | Linting (type-aware)              |
-| oxfmt                     | Code formatting                   |
-| knip                      | Unused files/exports/dependencies |
-| pnpm                      | Package manager                   |
-| Node.js                   | Runtime                           |
+| Technology                  | Purpose                           |
+| --------------------------- | --------------------------------- |
+| React / react-dom           | UI library                        |
+| Vite                        | Dev server and build tool         |
+| TypeScript                  | Type safety (`strict: true`)      |
+| Tailwind CSS                | Styling                           |
+| Vitest                      | Unit testing                      |
+| happy-dom                   | Browser environment for tests     |
+| @testing-library/react      | Component testing helpers         |
+| @testing-library/jest-dom   | DOM matchers for Vitest           |
+| @testing-library/user-event | User-interaction tests            |
+| react-error-boundary        | Error boundary component          |
+| oxc-transform-react         | Native React Compiler (pinned)    |
+| oxlint                      | Linting (type-aware)              |
+| oxfmt                       | Code formatting                   |
+| knip                        | Unused files/exports/dependencies |
+| pnpm                        | Package manager                   |
+| Node.js                     | Runtime                           |
 
 Exact installed versions are locked in `pnpm-lock.yaml`; the semver ranges in `package.json` allow compatible updates.
 
 ## ✅ What's included?
 
-- A working starter app: `src/main.tsx`, `src/App.tsx`, `src/index.css`
-- A passing sample test (`src/App.test.tsx`) and Vitest setup (`src/test/setup.ts`)
+- A working starter app: `src/main.tsx`, `src/App.tsx`, `src/AppErrorBoundary.tsx`, `src/index.css`
+- Stale-chunk recovery logic (`src/vite-preload.ts`) wired into the app entry
+- Passing sample tests (`src/App.test.tsx`, `src/AppErrorBoundary.test.tsx`, `src/vite-preload.test.ts`) and Vitest setup (`src/test/setup.ts`)
 - Build/test config: `vite.config.ts`, `vitest.config.ts`, solution-style `tsconfig.json` (references `tsconfig.app.json` + `tsconfig.node.json`)
 - Tooling config: `.oxlintrc.json`, `.oxfmtrc.json`, `knip.json`
 - Environment pinning: `.nvmrc`, `.npmrc` (`engine-strict=true`), `packageManager` field
@@ -127,6 +132,7 @@ This template uses pnpm 12.29.0 and the repository is tested with pnpm. Switchin
 - **Vitest** runs in the **happy-dom** environment (chosen for speed over `jsdom`; if a library needs richer browser behavior — e.g. certain media or canvas APIs — switch to `jsdom` with `pnpm add -D jsdom` and `environment: "jsdom"` in `vitest.config.ts`)
 - **happy-dom v21** defaults disable CSS file loading and iframe page loading by default (SSRF prevention). To restore the old behavior, pass `{ enableCSSFileLoading: true, enableIframePageLoading: true }` as browser settings (e.g. `new Window({ settings })`)
 - **@testing-library/react** for rendering and querying components
+- **@testing-library/user-event** for realistic interaction tests — create one `userEvent.setup()` per test (see `src/AppErrorBoundary.test.tsx`)
 - **@testing-library/jest-dom** adds DOM matchers (loaded via `src/test/setup.ts`, which also runs `cleanup` after each test)
 - Coverage is enforced with `pnpm run test:coverage` — minimum thresholds (statements, branches, functions, lines) are set in `vitest.config.ts` and the run fails when they are not met
 
@@ -155,6 +161,62 @@ pnpm run check        # fast gate (no coverage): lint, format, types, tests, kni
 pnpm run check:ci     # full gate with coverage + build — matches what CI runs
 ```
 
+## ⚛️ React Compiler
+
+The [React Compiler](https://react.dev/learn/react-compiler) optimizes components and hooks through automatic memoization — no `useMemo`, `useCallback`, or `memo` required. It is enabled in `vite.config.ts`:
+
+```ts
+react({ compiler: true });
+```
+
+This uses the **native Rust port** (`oxc-transform-react`) instead of the Babel plugin, matching this template's Oxc toolchain. Notes:
+
+- The feature is marked **experimental** by `@vitejs/plugin-react`. Fatal compiler diagnostics fail the build, and `pnpm check:ci` gates them.
+- The compiler also runs under Vitest (the test config merges `vite.config.ts`).
+- `oxc-transform-react` is **exact-pinned to `0.156.0`** (no `^`): `@vitejs/plugin-react` caps its peer range at `>=0.152.0 <0.157.0`, while newer releases exist. Bump the pin only when a plugin release widens that range — track [vitejs/vite-plugin-react#1437](https://github.com/vitejs/vite-plugin-react/issues/1437) — then re-run `pnpm check:ci`.
+- To opt out, remove `compiler: true` from `vite.config.ts` and drop the dependency with `pnpm remove oxc-transform-react`.
+
+## 🛡️ Error boundaries and stale-chunk recovery
+
+`src/AppErrorBoundary.tsx` wraps the app in `src/main.tsx` using `react-error-boundary`, so a render error shows an accessible fallback (`role="alert"`) instead of a blank screen. The fallback shows the thrown error's message only in development (`import.meta.env.DEV`).
+
+What a boundary catches — and what it does not:
+
+- **Caught:** errors during rendering, in lifecycle methods, and in constructors of child components.
+- **Not caught:** event handlers, asynchronous code (`setTimeout`, promise callbacks), the boundary itself, or server-rendering errors. Handle those with `try`/`catch` or error state.
+
+Hook a real error-reporting service up via `onError` (and clear related state in `onReset`):
+
+```tsx
+<ErrorBoundary
+  onError={(error) => reportToYourErrorService(error)}
+  onReset={() => {
+    // Reset state that may have caused the error.
+  }}
+  fallbackRender={({ error, resetErrorBoundary }) => <div role="alert">…</div>}
+>
+```
+
+Two more useful APIs: `resetKeys` (reset automatically when keys change) and the `useErrorBoundary` hook for finer-grained control.
+
+**Retry semantics:** the fallback's "Try again" button calls `resetErrorBoundary`, which re-renders the children. That recovers transient render errors, but it **cannot re-fetch a failed dynamic import** — React caches the rejected promise (and older browsers cache the module-map failure). Chunk failures are recovered by the reload path below.
+
+### Stale chunks
+
+When a deployment removes chunks that an open tab still references, dynamic imports fail with `Failed to fetch dynamically imported module`. `src/main.tsx` listens for Vite's `vite:preloadError` event and reloads the page to recover — at most once per 10-second window. The cooldown logic (including corrupt and future-timestamp handling) lives in `src/vite-preload.ts` and is unit-tested. The cooldown prevents reload loops when a chunk is permanently missing; the error boundary then shows the fallback.
+
+For code splitting in your own app, pair `React.lazy` with `Suspense`, keeping the **boundary outside** the `Suspense` boundary so it also catches rejected chunk loads:
+
+```tsx
+<AppErrorBoundary>
+  <Suspense fallback={<p>Loading…</p>}>
+    <LazyPage />
+  </Suspense>
+</AppErrorBoundary>
+```
+
+Deployment notes (from the [Vite docs](https://vite.dev/guide/build#load-error-handling)): serve the HTML with `Cache-Control: no-cache` so users do not keep referencing deleted chunks, and optionally keep the previous deployment's chunks for a transition period. Browsers with retriable module loading can retry the import without a reload; the reload path remains the universal fallback.
+
 ## 📁 Project structure
 
 ```
@@ -169,8 +231,12 @@ pnpm run check:ci     # full gate with coverage + build — matches what CI runs
 │   │   └── setup.ts           # Vitest setup (jest-dom matchers, cleanup)
 │   ├── App.test.tsx           # Sample test
 │   ├── App.tsx                # Starter app
+│   ├── AppErrorBoundary.tsx   # App-level error boundary
+│   ├── AppErrorBoundary.test.tsx
+│   ├── vite-preload.ts        # Stale-chunk reload cooldown
+│   ├── vite-preload.test.ts
 │   ├── index.css              # Tailwind entry point
-│   └── main.tsx               # React entry (StrictMode)
+│   └── main.tsx               # React entry (StrictMode, error boundary, chunk recovery)
 ├── index.html                 # HTML shell (title/description are placeholders)
 ├── knip.json                  # knip configuration
 ├── tsconfig.json              # Solution-style root (app + node references)
@@ -201,6 +267,7 @@ Organize `src/` however your app needs — the template only requires that entry
 - `pnpm update` — update dependencies within their semver ranges
 - `pnpm update --latest` — jump to the latest major versions, then review breaking changes
 - Dependabot handles **minor/patch** updates weekly and security patches daily (`.github/dependabot.yml`); major versions are bumped by hand in `chore/` branches
+- `oxc-transform-react` is exact-pinned (`0.156.0`, no `^`): `@vitejs/plugin-react` caps its peer range at `>=0.152.0 <0.157.0`. Bump it only together with a plugin release that widens that range — see the React Compiler section.
 - The Node.js major version (26.x) and the pnpm version are pinned in `engines`, `.nvmrc`, and the `packageManager` field. To change them, update all three together; Corepack will pick up the new pnpm version from `packageManager`.
 
 ## 📄 License
