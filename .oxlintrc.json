@@ -12,8 +12,8 @@
   "rules": {
     "consistent-type-assertions": "error",
     "consistent-type-imports": "error",
-    "no-explicit-any": "warn",
-    "no-non-null-assertion": "warn",
+    "no-explicit-any": "error",
+    "no-non-null-assertion": "error",
     "no-unnecessary-type-constraint": "error",
     "prefer-for-of": "warn",
     "prefer-nullish-coalescing": "error",
