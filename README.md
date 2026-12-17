@@ -135,6 +135,15 @@ This template uses pnpm 12.29.0 and the repository is tested with pnpm. Switchin
 - **@testing-library/jest-dom** adds DOM matchers (loaded via `src/test/setup.ts`, which also runs `cleanup` after each test)
 - Coverage is enforced with `pnpm run test:coverage` — minimum thresholds (statements, branches, functions, lines) are set in `vitest.config.ts` and the run fails when they are not met
 
+### Recommended patterns
+
+`src/TestingPatterns.test.tsx` demonstrates two core patterns with zero template footprint (the example components live inside the test file):
+
+- **Interactive tests:** drive state through real user interactions (`user.click` on role-based queries) and assert on the rendered output — never call handlers directly or assert internal state.
+- **Asynchronous tests:** after a user action, await the outcome with `findBy*` (or `waitFor`); these poll until the element appears. Never pair interactions with fixed `setTimeout` delays — they are either flaky or slow.
+- **Queries by accessible role/label first** (`getByRole`, `getByLabelText`), falling back to text or test ids only when nothing accessible exists.
+- **One `userEvent.setup()` per test**, and rely on the setup file's automatic `cleanup` between tests.
+
 ```bash
 pnpm run test
 ```
