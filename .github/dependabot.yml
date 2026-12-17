@@ -27,44 +27,12 @@ updates:
     # the current major (minors, patches, and security fixes). Major upgrades
     # are done manually in chore/ branches.
     ignore:
-      - dependency-name: "react"
-        versions: ">=20"
-      - dependency-name: "react-dom"
-        versions: ">=20"
-      - dependency-name: "@types/react"
-        versions: ">=20"
-      - dependency-name: "@types/react-dom"
-        versions: ">=20"
-      - dependency-name: "@types/node"
-        versions: ">=27"
-      - dependency-name: "tailwindcss"
-        versions: ">=5"
-      - dependency-name: "@tailwindcss/vite"
-        versions: ">=5"
-      - dependency-name: "vite"
-        versions: ">=9"
-      - dependency-name: "@vitejs/plugin-react"
-        versions: ">=7"
-      - dependency-name: "typescript"
-        versions: ">=8"
-      - dependency-name: "vitest"
-        versions: ">=6"
-      - dependency-name: "@vitest/coverage-v8"
-        versions: ">=6"
-      - dependency-name: "happy-dom"
-        versions: ">=22"
-      - dependency-name: "@testing-library/react"
-        versions: ">=17"
-      - dependency-name: "@testing-library/jest-dom"
-        versions: ">=9"
-      - dependency-name: "oxlint"
-        versions: ">=2"
-      - dependency-name: "oxfmt"
-        versions: ">=1"
-      - dependency-name: "oxlint-tsgolint"
-        versions: ">=8"
-      - dependency-name: "knip"
-        versions: ">=7"
+      # One authoritative rule: block every semver-major update, current and
+      # future, so new dependencies inherit the policy automatically. Minors,
+      # patches, and security updates are unaffected.
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
       # Exact pin — never auto-bump. Compatibility rules and the upgrade
       # procedure live in the React Compiler section of README.md (the single
       # source of truth). Tracked upstream: vitejs/vite-plugin-react#1437.

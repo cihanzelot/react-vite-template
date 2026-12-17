@@ -321,7 +321,8 @@ Adopt a folder only when it holds two or more files that genuinely belong togeth
 
 - `pnpm update` — update dependencies within their semver ranges
 - `pnpm update --latest` — jump to the latest major versions, then review breaking changes
-- Dependabot checks for dependency version updates weekly (`.github/dependabot.yml`); security updates are triggered automatically when eligible vulnerability alerts are detected. Major versions are bumped by hand in `chore/` branches
+- Dependabot checks for dependency version updates weekly (`.github/dependabot.yml`); security updates are triggered automatically when eligible vulnerability alerts are detected. Major versions are bumped by hand in `chore/` branches (Dependabot blocks every semver-major update automatically)
+- SHA-pinned GitHub Actions do not receive Dependabot vulnerability alerts — the weekly SHA-update PRs keep them current, but action security advisories need manual monitoring
 - `oxc-transform-react` is exact-pinned: bump it only per the **React Compiler → Upgrade procedure** checklist above (single source of truth for the compatibility rules).
 - The Node.js major version (26.x) and the pnpm version are pinned in `engines`, `.nvmrc`, and the `packageManager` field. To change them, update all three together; Corepack will pick up the new pnpm version from `packageManager`.
 
