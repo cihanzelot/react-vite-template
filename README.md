@@ -9,6 +9,38 @@ A minimal, modern, opinionated React foundation. It gives you a small, working b
 - **Fast tooling.** The Oxc toolchain (oxlint + oxfmt) replaces the slower ESLint + Prettier setup, and Vite provides instant dev-server startup.
 - **Easy to adopt.** Fork it, rename it, replace `src/App.tsx`, and start building.
 
+## 🚀 Getting started
+
+Prerequisites:
+
+- Node.js **26.x** (any Node 26; major version pinned in `.nvmrc` and `engines.node`)
+- pnpm **12.29.0** (pinned via `packageManager` in `package.json`)
+
+Corepack is bundled with Node.js 26 but disabled by default (since Node 23). Enable it to get the pinned pnpm version automatically:
+
+```bash
+corepack enable
+pnpm install
+pnpm run dev
+```
+
+If you would rather not use Corepack, install the pinned pnpm version directly instead: `npm install -g pnpm@12.29.0`.
+
+The dev server is available at `http://localhost:5173`.
+
+Notes:
+
+- `engines` + `.npmrc` (`engine-strict=true`) make pnpm fail fast on a Node/pnpm version mismatch.
+- Install `node_modules` on the OS where you run the project — platform-specific native binaries (oxlint, oxfmt, esbuild) are not portable between Windows, WSL, and Linux. If you switch OS, delete `node_modules` and run `pnpm install` again.
+
+### First five minutes
+
+1. `corepack enable` and `pnpm install` — pinned toolchain, no global installs needed.
+2. `pnpm run dev` — open http://localhost:5173 and see the starter screen.
+3. Replace `src/App.tsx` with your own UI; the sample tests in `src/*.test.tsx` show the testing patterns.
+4. Before committing, run `pnpm check`; before pushing, run `pnpm check:ci` (that is exactly what CI runs).
+5. Need configuration? Read [docs/environment-variables.md](docs/environment-variables.md) before adding your first `.env`.
+
 ## ✨ Features
 
 - React 19 with `React.StrictMode` and the React Compiler (experimental — automatic memoization)
@@ -54,6 +86,7 @@ Exact installed versions are locked in `pnpm-lock.yaml`; the semver ranges in `p
 - Tooling config: `.oxlintrc.json`, `.oxfmtrc.json`, `knip.json`
 - Environment pinning: `.nvmrc`, `.npmrc` (`engine-strict=true`), `packageManager` field
 - GitHub Actions workflow (`.github/workflows/ci.yml`) and Dependabot config (`.github/dependabot.yml`)
+- `docs/` guides for optional workflows: Playwright, environment variables, accessibility, error handling
 - Editor and editor experience: `.editorconfig`, `.vscode/settings.json`, `.vscode/extensions.json` (recommended: Tailwind CSS IntelliSense, Vitest, EditorConfig, Oxc)
 - `LICENSE` (MIT) and a `public/` folder with `favicon.svg`
 
@@ -72,38 +105,6 @@ The template deliberately does **not** include:
 - **Backend** — no API, database, or server code
 
 These are deliberately omitted to keep the foundation small. A minimal baseline is easier to understand, audit, and customize — and every one of the above can be added later with `pnpm add` once your application actually needs it.
-
-## 🚀 Getting started
-
-Prerequisites:
-
-- Node.js **26.x** (any Node 26; major version pinned in `.nvmrc` and `engines.node`)
-- pnpm **12.29.0** (pinned via `packageManager` in `package.json`)
-
-Corepack is bundled with Node.js 26 but disabled by default (since Node 23). Enable it to get the pinned pnpm version automatically:
-
-```bash
-corepack enable
-pnpm install
-pnpm run dev
-```
-
-If you would rather not use Corepack, install the pinned pnpm version directly instead: `npm install -g pnpm@12.29.0`.
-
-The dev server is available at `http://localhost:5173`.
-
-Notes:
-
-- `engines` + `.npmrc` (`engine-strict=true`) make pnpm fail fast on a Node/pnpm version mismatch.
-- Install `node_modules` on the OS where you run the project — platform-specific native binaries (oxlint, oxfmt, esbuild) are not portable between Windows, WSL, and Linux. If you switch OS, delete `node_modules` and run `pnpm install` again.
-
-### First five minutes
-
-1. `corepack enable` and `pnpm install` — pinned toolchain, no global installs needed.
-2. `pnpm run dev` — open http://localhost:5173 and see the starter screen.
-3. Replace `src/App.tsx` with your own UI; the sample tests in `src/*.test.tsx` show the testing patterns.
-4. Before committing, run `pnpm check`; before pushing, run `pnpm check:ci` (that is exactly what CI runs).
-5. Need configuration? Read [docs/environment-variables.md](docs/environment-variables.md) before adding your first `.env`.
 
 ## 📦 Why pnpm?
 
@@ -229,14 +230,9 @@ Probed with a throwaway component during a production build:
 - The pin can lag the latest compiler release by design (peer range cap). That is intentional until the plugin widens the range.
 - To opt out entirely: remove `compiler: true` from `vite.config.ts` and drop the dependency with `pnpm remove oxc-transform-react`. Nothing else in the template depends on it.
 
-## 🛡️ Error boundaries and stale-chunk recovery
+## 🛡️ Error boundaries
 
 `src/AppErrorBoundary.tsx` wraps the app in `src/main.tsx` using `react-error-boundary`, so a render error shows an accessible fallback (`role="alert"`) instead of a blank screen. The fallback shows the thrown error's message only in development (`import.meta.env.DEV`).
-
-What a boundary catches — and what it does not:
-
-- **Caught:** errors during rendering, in lifecycle methods, and in constructors of child components.
-- **Not caught:** event handlers, asynchronous code (`setTimeout`, promise callbacks), the boundary itself, or server-rendering errors. Handle those with `try`/`catch` or error state.
 
 Wire your error-reporting service through the boundary's optional `onError` prop (and clear related state through `onReset`) — no extra dependencies required:
 
@@ -252,48 +248,9 @@ Wire your error-reporting service through the boundary's optional `onError` prop
 </AppErrorBoundary>
 ```
 
-Without callbacks, the boundary behaves exactly as before — the fallback renders and "Try again" resets it. If you need finer-grained control (`resetKeys` for auto-reset when keys change, or the `useErrorBoundary` hook), compose `ErrorBoundary` from `react-error-boundary` directly instead of using `AppErrorBoundary`.
+Without callbacks, the boundary behaves exactly as before — the fallback renders and "Try again" resets it.
 
-**Retry semantics:** the fallback's "Try again" button calls `resetErrorBoundary`, which re-renders the children. That recovers transient render errors, but it **cannot re-fetch a failed dynamic import** — React caches the rejected promise (and older browsers cache the module-map failure). Chunk failures are recovered by the reload path below.
-
-### Stale chunks
-
-When a deployment removes chunks that an open tab still references, dynamic imports fail with `Failed to fetch dynamically imported module`. The starter has no dynamic imports, so the template ships no recovery listener — but a failed lazy import still lands in `AppErrorBoundary`, so you get the fallback instead of a white screen.
-
-For code splitting in your own app, pair `React.lazy` with `Suspense`, keeping the **boundary outside** the `Suspense` boundary so it also catches rejected chunk loads:
-
-```tsx
-<AppErrorBoundary>
-  <Suspense fallback={<p>Loading…</p>}>
-    <LazyPage />
-  </Suspense>
-</AppErrorBoundary>
-```
-
-To recover automatically from stale chunks, add a `vite:preloadError` listener to your app entry. The cooldown prevents reload loops when a chunk is permanently missing; corrupt stamps are treated as absent and future stamps (clock change) as stale, so recovery is never blocked forever:
-
-```ts
-const RELOAD_KEY = "vite-preload-reload";
-const COOLDOWN_MS = 10_000;
-
-window.addEventListener("vite:preloadError", (event) => {
-  event.preventDefault(); // keep Vite from re-throwing the error
-  const now = Date.now();
-  const last = Number(sessionStorage.getItem(RELOAD_KEY)) || 0;
-  if (last > 0 && now - last >= 0 && now - last < COOLDOWN_MS) {
-    return; // recently reloaded — don't loop
-  }
-  sessionStorage.setItem(RELOAD_KEY, String(now));
-  window.location.reload();
-});
-```
-
-Deployment notes (from the [Vite docs](https://vite.dev/guide/build#load-error-handling)): serve the HTML with `Cache-Control: no-cache` so users do not keep referencing deleted chunks, and optionally keep the previous deployment's chunks for a transition period. Browsers with retriable module loading can retry the import without a reload; the reload path remains the universal fallback.
-
-To verify the cooldown end-to-end in a real browser after wiring the listener: temporarily add a `lazy()` import, run `pnpm build && pnpm preview`, delete one chunk from `dist/`, and load the page.
-
-- **Session A (one tab):** triggering the failing import should reload exactly once; a second failure within 10 s must not reload (the boundary fallback shows instead). After 10 s, a further failure may reload again.
-- **Session B (a new browser window — not a duplicated tab, which copies sessionStorage):** the failing import should reload again, proving the guard is scoped to the tab session.
+For what a boundary catches (and what it does not), reset and retry semantics, and stale-chunk recovery with the `vite:preloadError` pattern, see [docs/error-handling.md](docs/error-handling.md). Keyboard and screen-reader expectations for the fallback are covered in [docs/accessibility.md](docs/accessibility.md).
 
 ## 📁 Project structure
 
@@ -302,6 +259,7 @@ To verify the cooldown end-to-end in a real browser after wiring the listener: t
 ├── .github/
 │   └── workflows/
 │       └── ci.yml             # GitHub Actions: single job running the CI check + build
+├── docs/                      # Optional-workflow guides (Playwright, env, a11y, errors)
 ├── public/
 │   └── favicon.svg            # Static assets
 ├── src/
