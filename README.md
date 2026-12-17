@@ -148,7 +148,7 @@ This template uses pnpm 12.29.0 and the repository is tested with pnpm. Switchin
 pnpm run test
 ```
 
-`src/App.test.tsx` contains a sample test you can use as a starting point.
+`src/App.test.tsx` contains a sample test you can use as a starting point. For optional end-to-end testing with Playwright, see [docs/playwright.md](docs/playwright.md).
 
 ## 🔍 Code quality
 
