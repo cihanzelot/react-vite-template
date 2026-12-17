@@ -65,10 +65,9 @@ updates:
         versions: ">=8"
       - dependency-name: "knip"
         versions: ">=7"
-      # Exact pin: @vitejs/plugin-react caps its peer range at <0.157.0, so
-      # Dependabot must not bump oxc-transform-react. Bump manually only when a
-      # plugin release widens that range (vitejs/vite-plugin-react#1437) — see
-      # the React Compiler section in README.md.
+      # Exact pin — never auto-bump. Compatibility rules and the upgrade
+      # procedure live in the React Compiler section of README.md (the single
+      # source of truth). Tracked upstream: vitejs/vite-plugin-react#1437.
       - dependency-name: "oxc-transform-react"
 
   - package-ecosystem: "github-actions"

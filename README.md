@@ -168,12 +168,49 @@ The [React Compiler](https://react.dev/learn/react-compiler) optimizes component
 react({ compiler: true });
 ```
 
-This uses the **native Rust port** (`oxc-transform-react`) instead of the Babel plugin, matching this template's Oxc toolchain. Notes:
+### Compatibility matrix (single source of truth)
 
-- The feature is marked **experimental** by `@vitejs/plugin-react`. Fatal compiler diagnostics fail the build, and `pnpm check:ci` gates them.
-- The compiler also runs under Vitest (the test config merges `vite.config.ts`).
-- `oxc-transform-react` is **exact-pinned to `0.156.0`** (no `^`): `@vitejs/plugin-react` caps its peer range at `>=0.152.0 <0.157.0`, while newer releases exist. Bump the pin only when a plugin release widens that range — track [vitejs/vite-plugin-react#1437](https://github.com/vitejs/vite-plugin-react/issues/1437) — then re-run `pnpm check:ci`.
-- To opt out, remove `compiler: true` from `vite.config.ts` and drop the dependency with `pnpm remove oxc-transform-react`.
+This table is the authoritative record of what versions work together. Other docs and config comments reference this section rather than restating these ranges.
+
+| Package                | Version (policy)                  | Compatibility note                                                                                                        |
+| ---------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `react` / `react-dom`  | 19.x                              | The compiler targets React 19.                                                                                            |
+| `vite`                 | 8.x                               | Build tool; the compiler runs through `@vitejs/plugin-react`.                                                             |
+| `@vitejs/plugin-react` | 6.x                               | Exposes the `compiler: true` option and caps the `oxc-transform-react` peer range at `>=0.152.0 <0.157.0`.                |
+| `oxc-transform-react`  | `0.156.0` (**exact pin**, no `^`) | Native Rust port of the compiler; must stay within the plugin's peer range. Newer releases exist but are outside the cap. |
+
+### Why the native Oxc port instead of Babel
+
+- **One toolchain.** The template already standardizes on Oxc (oxlint, oxfmt, Vite); `oxc-transform-react` keeps the compiler in the same family instead of adding a Babel dependency.
+- **Speed.** The Rust port avoids Babel's transform overhead during dev and build.
+- **Minimal footprint.** No `babel-plugin-react-compiler` dependency is introduced — consistent with the template's "avoid unnecessary dependencies" principle.
+
+Trade-off: the native port is marked **experimental** by `@vitejs/plugin-react`, and its version is constrained by the plugin's peer range (see the matrix above).
+
+### Diagnostic behavior (verified empirically, 2026-12-17)
+
+Probed with a throwaway component during a production build:
+
+- **Conditional hook calls** do **not** fail the production build — but `oxlint`'s `react/rules-of-hooks` (error level) catches them during `pnpm lint`, which `pnpm check` and `pnpm check:ci` run. Lint is the primary correctness gate for hook violations.
+- **Props mutations** (direct write and array mutation) did not fail the build either.
+- The compiler does run over every module in the build and under Vitest (the test config merges `vite.config.ts`), and `@vitejs/plugin-react` treats compiler diagnostics that prevent safe compilation as fatal — none were reproducible with the probes above, so rely on lint + tests + build as the gate rather than assuming the compiler rejects every violation.
+
+### Upgrade procedure (checklist)
+
+`oxc-transform-react` is exact-pinned because the plugin's peer range is narrow. Upgrade only as a unit:
+
+1. Track [vitejs/vite-plugin-react#1437](https://github.com/vitejs/vite-plugin-react/issues/1437) for a plugin release that widens the peer range.
+2. In one `chore/` branch, bump `@vitejs/plugin-react` and `oxc-transform-react` together; keep the exact pin (no `^`) and update the Dependabot ignore entry (its comment points back to this section).
+3. Run `pnpm build` — production build with the compiler active.
+4. Run `pnpm test:coverage` — the compiler also runs under Vitest.
+5. Run `pnpm check:ci` — the full gate CI runs.
+6. Inspect the build/test output for compiler diagnostics before merging.
+
+### Limitations and opting out
+
+- The feature is **experimental** upstream; expect edge-case diagnostics on unusual component shapes.
+- The pin can lag the latest compiler release by design (peer range cap). That is intentional until the plugin widens the range.
+- To opt out entirely: remove `compiler: true` from `vite.config.ts` and drop the dependency with `pnpm remove oxc-transform-react`. Nothing else in the template depends on it.
 
 ## 🛡️ Error boundaries and stale-chunk recovery
 
@@ -287,7 +324,7 @@ Organize `src/` however your app needs — the template only requires that entry
 - `pnpm update` — update dependencies within their semver ranges
 - `pnpm update --latest` — jump to the latest major versions, then review breaking changes
 - Dependabot handles **minor/patch** updates weekly and security patches daily (`.github/dependabot.yml`); major versions are bumped by hand in `chore/` branches
-- `oxc-transform-react` is exact-pinned (`0.156.0`, no `^`): `@vitejs/plugin-react` caps its peer range at `>=0.152.0 <0.157.0`. Bump it only together with a plugin release that widens that range — see the React Compiler section.
+- `oxc-transform-react` is exact-pinned: bump it only per the **React Compiler → Upgrade procedure** checklist above (single source of truth for the compatibility rules).
 - The Node.js major version (26.x) and the pnpm version are pinned in `engines`, `.nvmrc`, and the `packageManager` field. To change them, update all three together; Corepack will pick up the new pnpm version from `packageManager`.
 
 ## 📄 License
