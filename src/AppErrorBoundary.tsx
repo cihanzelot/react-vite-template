@@ -1,9 +1,19 @@
 import { ErrorBoundary, getErrorMessage } from "react-error-boundary";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-export function AppErrorBoundary({ children }: { children: ReactNode }) {
+export interface AppErrorBoundaryProps {
+  children: ReactNode;
+  /** Notified when the boundary catches an error — wire your error-reporting service here. */
+  onError?: ComponentProps<typeof ErrorBoundary>["onError"];
+  /** Notified when the boundary is reset (e.g. "Try again" pressed) — e.g. to clear state tied to the failed render. */
+  onReset?: NonNullable<ComponentProps<typeof ErrorBoundary>["onReset"]>;
+}
+
+export function AppErrorBoundary({ children, onError, onReset }: AppErrorBoundaryProps) {
   return (
     <ErrorBoundary
+      {...(onError ? { onError } : {})}
+      {...(onReset ? { onReset } : {})}
       fallbackRender={({ error, resetErrorBoundary }) => (
         <div
           className="flex min-h-screen flex-col items-center justify-center bg-gray-50 p-8 text-center"
