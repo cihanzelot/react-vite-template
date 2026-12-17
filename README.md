@@ -162,7 +162,7 @@ pnpm run test
 
 The template uses the **Oxc** toolchain instead of ESLint + Prettier:
 
-- **oxlint** — type-aware linting with the `unicorn`, `typescript`, `oxc`, `react`, `jsx-a11y`, and `vitest` plugins (see `.oxlintrc.json`)
+- **oxlint** — type-aware linting with the `unicorn`, `typescript`, `oxc`, `react`, `jsx-a11y`, and `vitest` plugins (see `.oxlintrc.json`); the accessibility and lint-rule policy is documented in [docs/accessibility.md](docs/accessibility.md)
 - **oxfmt** — code formatting (see `.oxfmtrc.json`)
 - **knip** — detects unused files, exports, dependencies, and devDependencies
 
