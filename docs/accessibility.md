@@ -12,7 +12,7 @@ The shipped UI already follows semantic HTML — keep these patterns as your app
 ## Keyboard expectations
 
 - **Use native interactive elements** (`<button>`, `<a href>`, `<input>`) — they are focusable, keyboard-operable, and expose correct roles for free. Never attach click handlers to `<div>`/`<span>`; if you must, provide equivalent keyboard handling (the `jsx-a11y/click-events-have-key-events` and `mouse-events-have-key-events` rules enforce this as errors).
-- **Manage focus when views change.** The error fallback replaces the app UI; keyboard focus then falls back to the document body. When your app swaps major views (error screens, modals, route changes), move focus to the new view's heading or container (`tabIndex={-1}` + `ref.current?.focus()`).
+- **Manage focus when views change.** `AppErrorBoundary` already demonstrates the pattern: when the fallback mounts, it moves keyboard focus to the fallback heading (`tabIndex={-1}` + ref), so users are not left behind on the removed app UI. Apply the same technique when your app swaps major views (modals, route changes): focus the new view's heading or container.
 - **Keep focus visible.** Never remove focus outlines without a replacement (`focus-visible` styles are the safe approach).
 - **Icon-only controls need accessible names** — `aria-label` on the button (enforced by `jsx-a11y/control-has-associated-label`).
 
