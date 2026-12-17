@@ -221,19 +221,21 @@ What a boundary catches — and what it does not:
 - **Caught:** errors during rendering, in lifecycle methods, and in constructors of child components.
 - **Not caught:** event handlers, asynchronous code (`setTimeout`, promise callbacks), the boundary itself, or server-rendering errors. Handle those with `try`/`catch` or error state.
 
-Hook a real error-reporting service up via `onError` (and clear related state in `onReset`):
+Wire your error-reporting service through the boundary's optional `onError` prop (and clear related state through `onReset`) — no extra dependencies required:
 
 ```tsx
-<ErrorBoundary
+// In src/main.tsx — AppErrorBoundary wraps the app; pass callbacks to it.
+<AppErrorBoundary
   onError={(error) => reportToYourErrorService(error)}
   onReset={() => {
     // Reset state that may have caused the error.
   }}
-  fallbackRender={({ error, resetErrorBoundary }) => <div role="alert">…</div>}
 >
+  <App />
+</AppErrorBoundary>
 ```
 
-Two more useful APIs: `resetKeys` (reset automatically when keys change) and the `useErrorBoundary` hook for finer-grained control.
+Without callbacks, the boundary behaves exactly as before — the fallback renders and "Try again" resets it. If you need finer-grained control (`resetKeys` for auto-reset when keys change, or the `useErrorBoundary` hook), compose `ErrorBoundary` from `react-error-boundary` directly instead of using `AppErrorBoundary`.
 
 **Retry semantics:** the fallback's "Try again" button calls `resetErrorBoundary`, which re-renders the children. That recovers transient render errors, but it **cannot re-fetch a failed dynamic import** — React caches the rejected promise (and older browsers cache the module-map failure). Chunk failures are recovered by the reload path below.
 

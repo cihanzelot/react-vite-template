@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AppErrorBoundary } from "@/AppErrorBoundary";
+import { AppErrorBoundary, type AppErrorBoundaryProps } from "@/AppErrorBoundary";
+
+type OnErrorCallback = NonNullable<AppErrorBoundaryProps["onError"]>;
+type OnResetCallback = NonNullable<AppErrorBoundaryProps["onReset"]>;
 
 function makeThrowingChild() {
   const state = { throws: true };
@@ -103,5 +106,53 @@ describe("AppErrorBoundary", () => {
 
     expect(screen.getByText("Child rendered")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("calls onError with the thrown error when a child throws", () => {
+    const onError = vi.fn<OnErrorCallback>();
+    const { Child } = makeThrowingChild();
+
+    render(
+      <AppErrorBoundary onError={onError}>
+        <Child />
+      </AppErrorBoundary>,
+    );
+
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(expect.any(Error), expect.any(Object));
+  });
+
+  it("calls onReset when the user retries", async () => {
+    const user = userEvent.setup();
+    const onReset = vi.fn<OnResetCallback>();
+    const { Child, stopThrowing } = makeThrowingChild();
+
+    render(
+      <AppErrorBoundary onReset={onReset}>
+        <Child />
+      </AppErrorBoundary>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    stopThrowing();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-renders correctly when props are unchanged or partially changed", () => {
+    const { Child, stopThrowing } = makeThrowingChild();
+    stopThrowing();
+
+    // Same children element across renders: exercises the compiler's
+    // memoization cache (unchanged props, and a changed callback).
+    const children = <Child />;
+    const { rerender } = render(<AppErrorBoundary>{children}</AppErrorBoundary>);
+
+    rerender(<AppErrorBoundary>{children}</AppErrorBoundary>);
+    expect(screen.getByText("Child rendered")).toBeInTheDocument();
+
+    rerender(<AppErrorBoundary onError={vi.fn<OnErrorCallback>()}>{children}</AppErrorBoundary>);
+    expect(screen.getByText("Child rendered")).toBeInTheDocument();
   });
 });
