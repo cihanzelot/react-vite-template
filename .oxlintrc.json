@@ -23,7 +23,21 @@
     "typescript/no-misused-promises": "error",
     "typescript/only-throw-error": "warn",
     "react/rules-of-hooks": "error",
-    "react/no-unknown-property": "warn",
+    // Real-problem rules stay errors: unknown DOM/aria properties are
+    // silently dropped by React (a genuine bug class), and the jsx-a11y
+    // rules below catch accessibility defects (missing labels, invalid
+    // aria, keyboard-inaccessible interactions). Rationale for every
+    // remaining warning is documented in docs/accessibility.md.
+    "react/no-unknown-property": "error",
+    "jsx-a11y/alt-text": "error",
+    "jsx-a11y/anchor-has-content": "error",
+    "jsx-a11y/aria-props": "error",
+    "jsx-a11y/aria-proptypes": "error",
+    "jsx-a11y/click-events-have-key-events": "error",
+    "jsx-a11y/control-has-associated-label": "error",
+    "jsx-a11y/heading-has-content": "error",
+    "jsx-a11y/label-has-associated-control": "error",
+    "jsx-a11y/mouse-events-have-key-events": "error",
     "no-redeclare": "error",
     "no-shadow": "error",
     "no-unused-vars": "error",
