@@ -97,6 +97,14 @@ Notes:
 - `engines` + `.npmrc` (`engine-strict=true`) make pnpm fail fast on a Node/pnpm version mismatch.
 - Install `node_modules` on the OS where you run the project — platform-specific native binaries (oxlint, oxfmt, esbuild) are not portable between Windows, WSL, and Linux. If you switch OS, delete `node_modules` and run `pnpm install` again.
 
+### First five minutes
+
+1. `corepack enable` and `pnpm install` — pinned toolchain, no global installs needed.
+2. `pnpm run dev` — open http://localhost:5173 and see the starter screen.
+3. Replace `src/App.tsx` with your own UI; the sample tests in `src/*.test.tsx` show the testing patterns.
+4. Before committing, run `pnpm check`; before pushing, run `pnpm check:ci` (that is exactly what CI runs).
+5. Need configuration? Read [docs/environment-variables.md](docs/environment-variables.md) before adding your first `.env`.
+
 ## 📦 Why pnpm?
 
 This template uses pnpm instead of npm for three reasons:
@@ -323,12 +331,32 @@ import { App } from "@/App";
 
 Organize `src/` however your app needs — the template only requires that entry and test files stay where the config expects them.
 
+### Recommended app structure (optional)
+
+A layout that scales well once your app outgrows the starter files. It is a suggestion, not a requirement — the template deliberately imposes no architecture:
+
+```
+src/
+├── components/        # reusable UI building blocks
+├── features/          # feature-scoped code (UI + logic together)
+├── hooks/             # shared hooks
+├── lib/               # utilities, integrations, configuration
+├── types/             # shared type definitions
+├── App.tsx
+├── AppErrorBoundary.tsx
+├── index.css
+└── main.tsx
+```
+
+Adopt a folder only when it holds two or more files that genuinely belong together — empty directories are noise.
+
 ## 🎨 Customizing the template
 
 1. Rename the package (`name` in `package.json`) and update the title/description in `index.html`.
 2. Replace `src/App.tsx` with your application.
-3. Add libraries with `pnpm add <package>` when your app needs them (routing, state management, data fetching, UI, E2E, etc.).
+3. Add libraries with `pnpm add <package>` when your app needs them (routing, state management, data fetching, UI, E2E, etc.). Runtime libraries land in `dependencies`; build/test tooling belongs in `devDependencies` (`pnpm add -D`). Add each one only when something actually needs it — see "What's intentionally not included" above for what the template leaves out on purpose.
 4. Keep `pnpm check` green locally and `pnpm check:ci` green before pushing (this is what CI runs).
+5. Introduce configuration through environment variables following [docs/environment-variables.md](docs/environment-variables.md) (typed access, `.env` conventions, no secrets in client code).
 
 ## 🔄 Updating dependencies
 
