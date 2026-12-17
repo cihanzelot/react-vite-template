@@ -12,6 +12,10 @@ dist
 dist-ssr
 .vitest
 coverage
+
+# Local environment files — keep secrets out of git; commit placeholders
+# via .env.example instead (see docs/environment-variables.md)
+.env
 *.local
 
 # Editor directories and files
