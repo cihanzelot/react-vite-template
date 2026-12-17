@@ -81,7 +81,7 @@ Exact installed versions are locked in `pnpm-lock.yaml`; the semver ranges in `p
 ## ✅ What's included?
 
 - A working starter app: `src/main.tsx`, `src/App.tsx`, `src/AppErrorBoundary.tsx`, `src/index.css`
-- Passing sample tests (`src/App.test.tsx`, `src/AppErrorBoundary.test.tsx`) and Vitest setup (`src/test/setup.ts`)
+- Passing sample tests (`src/App.test.tsx`, `src/AppErrorBoundary.test.tsx`, `src/TestingPatterns.test.tsx`) and Vitest setup (`src/test/setup.ts`)
 - Build/test config: `vite.config.ts`, `vitest.config.ts`, solution-style `tsconfig.json` (references `tsconfig.app.json` + `tsconfig.node.json`)
 - Tooling config: `.oxlintrc.json`, `.oxfmtrc.json`, `knip.json`
 - Environment pinning: `.nvmrc`, `.npmrc` (`engine-strict=true`), `packageManager` field
@@ -269,6 +269,7 @@ For what a boundary catches (and what it does not), reset and retry semantics, a
 │   ├── App.tsx                # Starter app
 │   ├── AppErrorBoundary.tsx   # App-level error boundary
 │   ├── AppErrorBoundary.test.tsx
+│   ├── TestingPatterns.test.tsx # Interaction + async pattern examples
 │   ├── index.css              # Tailwind entry point
 │   └── main.tsx               # React entry (StrictMode, error boundary)
 ├── index.html                 # HTML shell (title/description are placeholders)
@@ -320,7 +321,7 @@ Adopt a folder only when it holds two or more files that genuinely belong togeth
 
 - `pnpm update` — update dependencies within their semver ranges
 - `pnpm update --latest` — jump to the latest major versions, then review breaking changes
-- Dependabot handles **minor/patch** updates weekly and security patches daily (`.github/dependabot.yml`); major versions are bumped by hand in `chore/` branches
+- Dependabot checks for dependency version updates weekly (`.github/dependabot.yml`); security updates are triggered automatically when eligible vulnerability alerts are detected. Major versions are bumped by hand in `chore/` branches
 - `oxc-transform-react` is exact-pinned: bump it only per the **React Compiler → Upgrade procedure** checklist above (single source of truth for the compatibility rules).
 - The Node.js major version (26.x) and the pnpm version are pinned in `engines`, `.nvmrc`, and the `packageManager` field. To change them, update all three together; Corepack will pick up the new pnpm version from `packageManager`.
 
