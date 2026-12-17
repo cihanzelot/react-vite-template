@@ -1,4 +1,4 @@
-# React + Vite Template
+# Reactember
 
 A minimal, modern, opinionated React foundation. It gives you a small, working baseline — React 19, Vite 8, strict TypeScript, Tailwind CSS v4, Vitest, and Oxc tooling — without imposing architecture on your app.
 
