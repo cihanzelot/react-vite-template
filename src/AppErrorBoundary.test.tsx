@@ -64,6 +64,38 @@ describe("AppErrorBoundary", () => {
     ).toBeInTheDocument();
   });
 
+  it("moves focus to the fallback heading when the boundary activates", () => {
+    const { Child } = makeThrowingChild();
+
+    render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+  });
+
+  it("releases focus from the removed fallback after a successful retry", async () => {
+    const user = userEvent.setup();
+    const { Child, stopThrowing } = makeThrowingChild();
+
+    render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+
+    stopThrowing();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(screen.getByText("Child rendered")).toBeInTheDocument();
+    // The fallback (and its focused heading) is gone; focus must not stay
+    // trapped on a removed element — it returns to the document body.
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("shows the thrown error in development", () => {
     const { Child } = makeThrowingChild();
 
@@ -154,5 +186,27 @@ describe("AppErrorBoundary", () => {
 
     rerender(<AppErrorBoundary onError={vi.fn<OnErrorCallback>()}>{children}</AppErrorBoundary>);
     expect(screen.getByText("Child rendered")).toBeInTheDocument();
+  });
+
+  it("keeps the fallback intact when the boundary re-renders while caught", () => {
+    const { Child } = makeThrowingChild();
+
+    const { rerender } = render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    // Re-render with a fresh children element while the error is caught:
+    // the fallback re-renders with unchanged error props.
+    rerender(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
   });
 });
