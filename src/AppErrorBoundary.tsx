@@ -47,17 +47,26 @@ export function AppErrorBoundary({ children, onError, onReset }: AppErrorBoundar
   const contentRef = useRef<HTMLDivElement>(null);
   const [recoveryCount, setRecoveryCount] = useState(0);
 
-  // After a reset, move keyboard focus to the restored container so users land
-  // on the new app UI (see docs/accessibility.md). Skipped on initial mount.
-  // This cannot run inside onReset: react-error-boundary v6 unmounts the children
-  // (and the wrapper div holding contentRef) while the fallback is displayed, so
-  // the ref is still null during onReset. The wrapper is remounted only after the
-  // reset state update commits, so focus() must run in this post-commit effect.
+  // After a reset, move keyboard focus into the restored view so users land on
+  // the new app UI (see docs/accessibility.md). Skipped on initial mount.
+  // The display:contents wrapper cannot be focused programmatically (verified
+  // in Chromium), so focus the first heading inside the recovered content —
+  // screen readers announce it, mirroring the fallback heading. Mark the target
+  // tabIndex=-1 (focusable, kept out of the tab order) and fall back to the
+  // wrapper when there is no heading. This must run post-commit:
+  // react-error-boundary v6 unmounts the children while the fallback is shown,
+  // so the ref is null during onReset.
   useEffect(() => {
     if (recoveryCount === 0) {
       return;
     }
-    contentRef.current?.focus();
+    const content = contentRef.current;
+    if (!content) {
+      return;
+    }
+    const target = content.querySelector<HTMLElement>("h1, h2, h3") ?? content;
+    target.tabIndex = -1;
+    target.focus();
   }, [recoveryCount]);
 
   return (
