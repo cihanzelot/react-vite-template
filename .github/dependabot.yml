@@ -24,12 +24,14 @@ updates:
           - "vitest"
           - "@vitest/coverage-v8"
     # Major versions are deliberate decisions: dependabot only bumps within
-    # the current major (minors, patches, and security fixes). Major upgrades
-    # are done manually in chore/ branches.
+    # the current major (minors, patches). Major upgrades — including security
+    # fixes that require a major bump — are done manually in chore/ branches.
     ignore:
       # One authoritative rule: block every semver-major update, current and
-      # future, so new dependencies inherit the policy automatically. Minors,
-      # patches, and security updates are unaffected.
+      # future, so new dependencies inherit the policy automatically. Ignore
+      # rules also apply to security updates, so a vulnerability whose fix
+      # requires a major bump is suppressed too — handle those manually.
+      # Minors and patches are unaffected.
       - dependency-name: "*"
         update-types:
           - "version-update:semver-major"
