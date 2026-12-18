@@ -32,13 +32,26 @@ function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
           {getErrorMessage(error)}
         </pre>
       )}
-      <button
-        className="mt-6 cursor-pointer rounded bg-gray-900 px-4 py-2 text-white hover:bg-gray-800"
-        type="button"
-        onClick={resetErrorBoundary}
-      >
-        Try again
-      </button>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <button
+          className="cursor-pointer rounded bg-gray-900 px-4 py-2 text-white hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
+          type="button"
+          onClick={resetErrorBoundary}
+        >
+          Try again
+        </button>
+        {/* Escape hatch for deterministic errors: retry re-renders the same
+            children, so a persistent failure needs a fresh document. */}
+        <button
+          className="cursor-pointer rounded px-4 py-2 text-gray-700 hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
+          type="button"
+          onClick={() => {
+            window.location.reload();
+          }}
+        >
+          Reload the page
+        </button>
+      </div>
     </div>
   );
 }
@@ -49,13 +62,13 @@ export function AppErrorBoundary({ children, onError, onReset }: AppErrorBoundar
 
   // After a reset, move keyboard focus into the restored view so users land on
   // the new app UI (see docs/accessibility.md). Skipped on initial mount.
-  // The display:contents wrapper cannot be focused programmatically (verified
-  // in Chromium), so focus the first heading inside the recovered content —
-  // screen readers announce it, mirroring the fallback heading. Mark the target
-  // tabIndex=-1 (focusable, kept out of the tab order) and fall back to the
-  // wrapper when there is no heading. This must run post-commit:
-  // react-error-boundary v6 unmounts the children while the fallback is shown,
-  // so the ref is null during onReset.
+  // Prefer the first heading inside the recovered content — screen readers
+  // announce it, mirroring the fallback heading. The wrapper is a plain block
+  // container with tabIndex=-1, so it is focusable in every browser and serves
+  // as the fallback target when there is no heading (a display:contents wrapper
+  // would not be: Chromium refuses to focus those programmatically, verified).
+  // This must run post-commit: react-error-boundary v6 unmounts the children
+  // while the fallback is shown, so the ref is null during onReset.
   useEffect(() => {
     if (recoveryCount === 0) {
       return;
@@ -65,6 +78,8 @@ export function AppErrorBoundary({ children, onError, onReset }: AppErrorBoundar
       return;
     }
     const target = content.querySelector<HTMLElement>("h1, h2, h3") ?? content;
+    // React does not own this heading's tabIndex (children are arbitrary app
+    // content), so write it imperatively once, then focus the target.
     target.tabIndex = -1;
     target.focus();
   }, [recoveryCount]);
@@ -78,7 +93,7 @@ export function AppErrorBoundary({ children, onError, onReset }: AppErrorBoundar
       }}
       fallbackRender={(props) => <ErrorFallback {...props} />}
     >
-      <div ref={contentRef} className="contents" tabIndex={-1}>
+      <div ref={contentRef} tabIndex={-1}>
         {children}
       </div>
     </ErrorBoundary>
