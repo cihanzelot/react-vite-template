@@ -1,0 +1,39 @@
+name: Template check
+
+# Verifies the template works when consumed as a GitHub template: `git archive`
+# produces exactly the file set template generation ships (tracked files, no
+# git history), and this job proves the fresh copy installs from its frozen
+# lockfile and passes the full quality gate standalone. Kept separate from
+# ci.yml so template-consumption failures never mask repository-CI failures.
+on:
+  schedule:
+    - cron: "23 6 * * 1" # Weekly (Monday morning UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: read # Least privilege: read-only checkout and validation.
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  template-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10 # Bound hung runs; normal runs finish in ~2-3 minutes.
+    steps:
+      # Actions are pinned to full commit SHAs like ci.yml; Dependabot's
+      # github-actions ecosystem keeps the pins and version comments current.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Verify a fresh template copy
+        run: |
+          mkdir template-copy
+          git archive --format=tar.gz HEAD | tar -xz -C template-copy
+          cd template-copy
+          pnpm install --frozen-lockfile
+          pnpm check:ci
