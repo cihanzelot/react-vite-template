@@ -1,6 +1,6 @@
 {
   "name": "reactember",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Minimal, modern, opinionated React + Vite template with strict TypeScript, Tailwind CSS v4, Vitest, and Oxc tooling",
   "keywords": [
