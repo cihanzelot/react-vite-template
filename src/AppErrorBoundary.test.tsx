@@ -164,9 +164,9 @@ describe("AppErrorBoundary", () => {
     );
 
     expect(screen.getByText("Child rendered")).toBeInTheDocument();
-    // Locks the recoveryCount-zero guard in the focus effect: with no reset
-    // yet, recoveryCount is 0 and the effect must skip focusing the recovered
-    // container. If the guard (`if (recoveryCount === 0) return;`) is removed,
+    // Locks the resetCount-zero guard in the focus effect: with no reset
+    // yet, resetCount is 0 and the effect must skip focusing the recovered
+    // container. If the guard (`if (resetCount === 0) return;`) is removed,
     // focus moves to the container on initial mount and this fails.
     expect(document.activeElement).toBe(document.body);
   });
@@ -446,7 +446,7 @@ describe("AppErrorBoundary", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByText("Child rendered 0")).toBeInTheDocument();
 
-    // Failure after a successful recovery: recoveryCount must exceed 1 —
+    // Failure after a successful recovery: resetCount must exceed 1 —
     // a boolean flag would keep the fallback working but break the focus
     // effect that is keyed on the counter.
     state.throws = true;
@@ -551,7 +551,7 @@ describe("AppErrorBoundary", () => {
 
     // StrictMode double-invokes effects on mount. The fallback focus effect
     // is idempotent, and the recovery effect's mount guard survives the
-    // double mount (recoveryCount stays 0), so focus lands on the heading.
+    // double mount (resetCount stays 0), so focus lands on the heading.
     render(
       <StrictMode>
         <AppErrorBoundary>
