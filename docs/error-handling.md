@@ -13,6 +13,8 @@ Advanced error-handling material for Reactember: what the app-level boundary cat
 
 The fallback's "Try again" button calls `resetErrorBoundary`, which re-renders the children. That recovers transient render errors, but it **cannot re-fetch a failed dynamic import** — React caches the rejected promise (and older browsers cache the module-map failure). Chunk failures are recovered by the reload path below.
 
+One semantic worth knowing: `onReset` callbacks run **before** the boundary clears its caught state. A callback that throws therefore prevents the reset and the fallback stays on screen — keep reset callbacks (e.g. telemetry wiring) free of throwing code. A regression test pins this behavior in `src/AppErrorBoundary.test.tsx`.
+
 If you need finer-grained control — `resetKeys` (auto-reset when keys change) or the `useErrorBoundary` hook — compose `ErrorBoundary` from `react-error-boundary` directly instead of using `AppErrorBoundary`.
 
 ## Stale chunks
