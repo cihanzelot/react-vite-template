@@ -16,7 +16,7 @@ The shipped UI already follows semantic HTML — keep these patterns as your app
 - **Keep focus visible.** Never remove focus outlines without a replacement (`focus-visible` styles are the safe approach).
 - **Icon-only controls need accessible names** — `aria-label` on the button (enforced by `jsx-a11y/control-has-associated-label`).
 
-The same boundary also covers recovery: after a successful retry, keyboard focus moves to the first heading in the restored view (or the content container when there is no heading), so users land on the restored app UI — complementing the fallback-heading-focus pattern above.
+The same boundary also covers recovery: after a successful retry, keyboard focus moves to the first heading in the restored view that is not hidden from assistive technology (`aria-hidden` or `hidden` subtrees are skipped, and a heading that cannot take focus falls back to the content container), so users land on the restored app UI — complementing the fallback-heading-focus pattern above.
 
 ## Forms
 

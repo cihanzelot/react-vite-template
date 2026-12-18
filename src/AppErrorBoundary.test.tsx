@@ -135,6 +135,84 @@ describe("AppErrorBoundary", () => {
     expect(document.activeElement).toBe(heading);
   });
 
+  it("skips aria-hidden headings when choosing the recovery focus target", async () => {
+    const user = userEvent.setup();
+    const state = { throws: true };
+    const thrownError = new Error("Test boom");
+
+    function Child() {
+      if (state.throws) {
+        throw thrownError;
+      }
+      return (
+        <>
+          <h1 aria-hidden="true">Decorative heading</h1>
+          <h2>Real heading</h2>
+        </>
+      );
+    }
+
+    const { container } = render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    state.throws = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    // An aria-hidden heading is invisible to assistive technology, so focusing
+    // it would strand keyboard users: focus must land on the first heading
+    // that is not hidden from the accessibility tree.
+    const realHeading = container.querySelector("h2");
+    expect(realHeading).toBeInTheDocument();
+    expect(document.activeElement).toBe(realHeading);
+  });
+
+  it("falls back to the recovered container when the heading cannot take focus", async () => {
+    const user = userEvent.setup();
+    const state = { throws: true };
+    const thrownError = new Error("Test boom");
+
+    function Child() {
+      if (state.throws) {
+        throw thrownError;
+      }
+      return (
+        <h1
+          ref={(el) => {
+            // Simulate a real browser refusing to focus an unfocusable heading
+            // (e.g. one inside a display:none subtree): happy-dom has no
+            // layout and focuses hidden elements, so neuter focus() on this
+            // instance instead of reproducing the condition via CSS.
+            if (el) {
+              el.focus = () => {};
+            }
+          }}
+        >
+          Recovered heading
+        </h1>
+      );
+    }
+
+    const { container } = render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    state.throws = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    // The heading focus no-op must not strand keyboard users on <body>: the
+    // wrapper (already tabIndex=-1) takes focus instead.
+    const recoveredContainer = container.querySelector('[tabindex="-1"]');
+    expect(recoveredContainer).toBeInTheDocument();
+    expect(document.activeElement).toBe(recoveredContainer);
+  });
+
   it("keeps focus on the body on initial mount when nothing throws", () => {
     const { Child, stopThrowing } = makeThrowingChild();
     stopThrowing();

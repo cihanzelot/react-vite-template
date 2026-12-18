@@ -67,11 +67,14 @@ export function AppErrorBoundary({ children, onError, onReset }: AppErrorBoundar
 
   // After a reset, move keyboard focus into the restored view so users land on
   // the new app UI (see docs/accessibility.md). Skipped on initial mount.
-  // Prefer the first heading inside the recovered content — screen readers
-  // announce it, mirroring the fallback heading. The wrapper is a plain block
-  // container with tabIndex=-1, so it is focusable in every browser and serves
-  // as the fallback target when there is no heading (a display:contents wrapper
-  // would not be: Chromium refuses to focus those programmatically, verified).
+  // Prefer the first heading inside the recovered content that is not hidden
+  // from assistive technology — aria-hidden and hidden subtrees are skipped,
+  // since focusing them would strand keyboard users exactly like no heading at
+  // all. Screen readers announce the chosen heading, mirroring the fallback
+  // heading. The wrapper is a plain block container with tabIndex=-1, so it is
+  // focusable in every browser and serves as the fallback target when no usable
+  // heading exists (a display:contents wrapper would not be: Chromium refuses
+  // to focus those programmatically, verified).
   // This must run post-commit: react-error-boundary v6 unmounts the children
   // while the fallback is shown, so the ref is null during onReset.
   useEffect(() => {
@@ -82,11 +85,21 @@ export function AppErrorBoundary({ children, onError, onReset }: AppErrorBoundar
     if (!content) {
       return;
     }
-    const target = content.querySelector<HTMLElement>("h1, h2, h3") ?? content;
-    // React does not own this heading's tabIndex (children are arbitrary app
+    const heading = Array.from(content.querySelectorAll<HTMLElement>("h1, h2, h3")).find(
+      (candidate) => candidate.closest('[aria-hidden="true"], [hidden]') === null,
+    );
+    // React does not own the heading's tabIndex (children are arbitrary app
     // content), so write it imperatively once, then focus the target.
+    const target = heading ?? content;
     target.tabIndex = -1;
     target.focus();
+    // focus() silently no-ops on elements a real browser considers unfocusable
+    // (e.g. display:none subtrees, which no DOM query here can detect). Fall
+    // back to the wrapper so keyboard focus never lands on <body> — the
+    // "user left behind" state this effect exists to prevent.
+    if (document.activeElement !== target) {
+      content.focus();
+    }
   }, [recoveryCount]);
 
   return (
