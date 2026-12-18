@@ -129,8 +129,8 @@ describe("AppErrorBoundary", () => {
     const heading = screen.getByRole("heading", { level: 1, name: "Recovered heading" });
     expect(heading).toBeInTheDocument();
     // The first heading in the restored view receives focus so screen readers
-    // announce it. The display:contents wrapper is never the target: browsers
-    // refuse to focus it programmatically.
+    // announce it. The heading path takes precedence over the focusable
+    // wrapper container, which is the no-heading fallback target.
     expect(document.activeElement).toBe(heading);
   });
 
@@ -243,6 +243,26 @@ describe("AppErrorBoundary", () => {
 
     expect(screen.getByText("Child rendered")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("reloads the page when the user presses 'Reload the page'", async () => {
+    const user = userEvent.setup();
+    const { Child } = makeThrowingChild();
+
+    // Reload navigates away; spy so the click is observable without leaving
+    // the test environment.
+    const reload = vi.fn<() => void>();
+    vi.spyOn(window.location, "reload").mockImplementation(reload);
+
+    render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Reload the page" }));
+
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("keeps showing the fallback when a retry throws again", async () => {
