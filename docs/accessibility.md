@@ -7,7 +7,7 @@ Accessibility expectations for Reactember apps, plus the documented lint-rule po
 The shipped UI already follows semantic HTML — keep these patterns as your app grows:
 
 - `src/App.tsx` renders a `<main>` landmark with a single `<h1>` and paragraph text; secondary code uses `<code>`.
-- `src/AppErrorBoundary.tsx` renders its fallback inside a `role="alert"` container so screen readers announce it; the retry control is a native `<button type="button">` (keyboard-accessible and focusable by default).
+- `src/AppErrorBoundary.tsx` renders its fallback message inside a `role="alert"` region — scoped to the heading and paragraph so the announcement stays short, with the retry controls and the DEV-only error details outside the live region — so screen readers announce it; the retry control is a native `<button type="button">` (keyboard-accessible and focusable by default).
 
 ## Keyboard expectations
 

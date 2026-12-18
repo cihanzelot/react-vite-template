@@ -24,14 +24,18 @@ function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
   }, []);
 
   return (
-    <div
-      className="flex min-h-screen flex-col items-center justify-center bg-gray-50 p-8 text-center"
-      role="alert"
-    >
-      <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold text-gray-900">
-        Something went wrong
-      </h1>
-      <p className="mt-4 text-gray-600">An unexpected error occurred while rendering the app.</p>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-gray-50 p-8 text-center">
+      {/* role="alert" is scoped to the message only: an alert is an assertive,
+          atomic live region, so keeping the interactive controls and the DEV
+          stack trace out of it prevents screen readers from reading them as
+          part of the announcement. Keyboard focus still moves to the heading
+          inside the region (see the effect above). */}
+      <div role="alert">
+        <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold text-gray-900">
+          Something went wrong
+        </h1>
+        <p className="mt-4 text-gray-600">An unexpected error occurred while rendering the app.</p>
+      </div>
       {import.meta.env.DEV && (
         <pre className="mt-4 max-w-xl overflow-auto text-left text-sm text-red-700">
           {getErrorMessage(error)}

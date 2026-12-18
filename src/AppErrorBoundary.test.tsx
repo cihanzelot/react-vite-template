@@ -70,6 +70,24 @@ describe("AppErrorBoundary", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the message inside the alert region and the controls outside it", () => {
+    const { Child } = makeThrowingChild();
+
+    render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+
+    // An alert is an assertive, atomic live region: the announcement must
+    // carry the message (heading + paragraph) but not the interactive
+    // controls, which screen readers would read as part of it.
+    const alert = screen.getByRole("alert");
+    expect(alert).toContainElement(screen.getByRole("heading", { level: 1 }));
+    expect(alert).not.toContainElement(screen.getByRole("button", { name: "Try again" }));
+    expect(alert).not.toContainElement(screen.getByRole("button", { name: "Reload the page" }));
+  });
+
   it("moves focus to the fallback heading when the boundary activates", () => {
     const { Child } = makeThrowingChild();
 
