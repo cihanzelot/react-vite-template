@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { App } from "@/App";
 import { AppErrorBoundary, type AppErrorBoundaryProps } from "@/AppErrorBoundary";
 
 type OnErrorCallback = NonNullable<AppErrorBoundaryProps["onError"]>;
@@ -8,16 +9,20 @@ type OnResetCallback = NonNullable<AppErrorBoundaryProps["onReset"]>;
 
 function makeThrowingChild() {
   const state = { throws: true };
+  // A single stable Error instance so tests can assert onError received the
+  // exact thrown value by identity.
+  const thrownError = new Error("Test boom");
 
   function Child() {
     if (state.throws) {
-      throw new Error("Test boom");
+      throw thrownError;
     }
     return <p>Child rendered</p>;
   }
 
   return {
     Child,
+    thrownError,
     stopThrowing: () => {
       state.throws = false;
     },
@@ -76,11 +81,11 @@ describe("AppErrorBoundary", () => {
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
   });
 
-  it("releases focus from the removed fallback after a successful retry", async () => {
+  it("moves focus to the recovered container after a successful retry", async () => {
     const user = userEvent.setup();
     const { Child, stopThrowing } = makeThrowingChild();
 
-    render(
+    const { container } = render(
       <AppErrorBoundary>
         <Child />
       </AppErrorBoundary>,
@@ -91,9 +96,56 @@ describe("AppErrorBoundary", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(screen.getByText("Child rendered")).toBeInTheDocument();
-    // The fallback (and its focused heading) is gone; focus must not stay
-    // trapped on a removed element — it returns to the document body.
+    // The fallback (and its focused heading) is gone; focus must land on the
+    // recovered container that holds the restored app content.
+    const recoveredContainer = container.querySelector('[tabindex="-1"]');
+    expect(recoveredContainer).toBeInTheDocument();
+    expect(document.activeElement).toBe(recoveredContainer);
+    expect(recoveredContainer).toContainElement(screen.getByText("Child rendered"));
+  });
+
+  it("keeps focus on the body on initial mount when nothing throws", () => {
+    const { Child, stopThrowing } = makeThrowingChild();
+    stopThrowing();
+
+    render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+
+    expect(screen.getByText("Child rendered")).toBeInTheDocument();
+    // Locks the recoveryCount-zero guard in the focus effect: with no reset
+    // yet, recoveryCount is 0 and the effect must skip focusing the recovered
+    // container. If the guard (`if (recoveryCount === 0) return;`) is removed,
+    // focus moves to the container on initial mount and this fails.
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it("keeps focus on the recovered container across re-renders", async () => {
+    const user = userEvent.setup();
+    const { Child, stopThrowing } = makeThrowingChild();
+
+    // Same children element across renders: exercises the compiler's
+    // memoization cache (unchanged props).
+    const children = <Child />;
+    const { container, rerender } = render(<AppErrorBoundary>{children}</AppErrorBoundary>);
+
+    stopThrowing();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    // Post-recovery the fallback is gone, so the recovered wrapper is the
+    // only tabindex="-1" element and must hold focus.
+    const recoveredContainer = container.querySelector('[tabindex="-1"]');
+    expect(recoveredContainer).toBeInTheDocument();
+    expect(document.activeElement).toBe(recoveredContainer);
+
+    // Re-render with the same children element: the recovered wrapper must
+    // not remount or move focus.
+    rerender(<AppErrorBoundary>{children}</AppErrorBoundary>);
+
+    expect(screen.getByText("Child rendered")).toBeInTheDocument();
+    expect(document.activeElement).toBe(recoveredContainer);
   });
 
   it("shows the thrown error in development", () => {
@@ -122,6 +174,29 @@ describe("AppErrorBoundary", () => {
     expect(screen.queryByText(/Test boom/)).not.toBeInTheDocument();
   });
 
+  it("renders the fallback for a non-Error throw", () => {
+    // react-error-boundary v6's getErrorMessage returns string throws
+    // verbatim, and for objects returns the `message` property only when it
+    // is a string (it keys on that property, not on `instanceof Error`); any
+    // other value yields `undefined`, so the DEV-only error display shows the
+    // raw string here and an empty <pre> otherwise.
+    function ThrowingStringChild(): never {
+      throw "plain string boom";
+    }
+
+    render(
+      <AppErrorBoundary>
+        <ThrowingStringChild />
+      </AppErrorBoundary>,
+    );
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Something went wrong" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("plain string boom")).toBeInTheDocument();
+  });
+
   it("retry re-renders the children and removes the fallback", async () => {
     const user = userEvent.setup();
     const { Child, stopThrowing } = makeThrowingChild();
@@ -140,9 +215,41 @@ describe("AppErrorBoundary", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("keeps showing the fallback when a retry throws again", async () => {
+    const user = userEvent.setup();
+    const onError = vi.fn<OnErrorCallback>();
+    const { Child, thrownError } = makeThrowingChild();
+
+    render(
+      <AppErrorBoundary onError={onError}>
+        <Child />
+      </AppErrorBoundary>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    // Do not call stopThrowing: the retry re-renders the child, which throws
+    // again, so the boundary must catch the new error and re-show the fallback.
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Something went wrong" }),
+    ).toBeInTheDocument();
+
+    // onError is re-notified per catch — once for the initial throw and once
+    // for the re-throw after the retry — and the stable thrown instance is
+    // forwarded by identity. The fallback heading must hold focus again after
+    // the retry, since the click moved it to the "Try again" button.
+    expect(onError).toHaveBeenCalledTimes(2);
+    const secondCall = onError.mock.calls[1];
+    expect(secondCall).toBeDefined();
+    expect(secondCall?.[0]).toBe(thrownError);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+  });
+
   it("calls onError with the thrown error when a child throws", () => {
     const onError = vi.fn<OnErrorCallback>();
-    const { Child } = makeThrowingChild();
+    const { Child, thrownError } = makeThrowingChild();
 
     render(
       <AppErrorBoundary onError={onError}>
@@ -152,6 +259,16 @@ describe("AppErrorBoundary", () => {
 
     expect(onError).toHaveBeenCalledTimes(1);
     expect(onError).toHaveBeenCalledWith(expect.any(Error), expect.any(Object));
+
+    // The first argument must be the exact Error instance the child threw,
+    // not a copy: react-error-boundary forwards componentDidCatch's error.
+    const [firstCall] = onError.mock.calls;
+    expect(firstCall).toBeDefined();
+    expect(firstCall?.[0]).toBe(thrownError);
+    // The second argument is React's ErrorInfo, forwarded verbatim by
+    // react-error-boundary v6: it carries the component stack identifying
+    // where the error was thrown.
+    expect(firstCall?.[1]).toEqual(expect.objectContaining({ componentStack: expect.any(String) }));
   });
 
   it("calls onReset when the user retries", async () => {
@@ -208,5 +325,19 @@ describe("AppErrorBoundary", () => {
 
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+  });
+
+  it("renders the real app inside the boundary without activating the fallback", () => {
+    render(
+      <AppErrorBoundary>
+        <App />
+      </AppErrorBoundary>,
+    );
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Your application starts here." }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Replace to build your app.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

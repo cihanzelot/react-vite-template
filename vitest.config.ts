@@ -12,7 +12,10 @@ export default mergeConfig(
         provider: "v8",
         reporter: ["text", "html"],
         include: ["src/**/*.{ts,tsx}"],
-        exclude: ["src/main.tsx", "src/test/**", "**/*.test.*"],
+        // Vitest's default test include also picks up *.spec.* files, so they would
+        // still run as tests — but they should not count against the coverage
+        // thresholds, hence the exclusion here.
+        exclude: ["src/main.tsx", "src/test/**", "**/*.test.*", "**/*.spec.*"],
         thresholds: {
           statements: 90,
           branches: 90,

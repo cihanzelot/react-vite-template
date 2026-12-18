@@ -1,5 +1,5 @@
 import { ErrorBoundary, getErrorMessage, type FallbackProps } from "react-error-boundary";
-import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 export interface AppErrorBoundaryProps {
   children: ReactNode;
@@ -33,7 +33,7 @@ function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
         </pre>
       )}
       <button
-        className="mt-6 rounded bg-gray-900 px-4 py-2 text-white"
+        className="mt-6 cursor-pointer rounded bg-gray-900 px-4 py-2 text-white hover:bg-gray-800"
         type="button"
         onClick={resetErrorBoundary}
       >
@@ -44,13 +44,34 @@ function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
 }
 
 export function AppErrorBoundary({ children, onError, onReset }: AppErrorBoundaryProps) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [recoveryCount, setRecoveryCount] = useState(0);
+
+  // After a reset, move keyboard focus to the restored container so users land
+  // on the new app UI (see docs/accessibility.md). Skipped on initial mount.
+  // This cannot run inside onReset: react-error-boundary v6 unmounts the children
+  // (and the wrapper div holding contentRef) while the fallback is displayed, so
+  // the ref is still null during onReset. The wrapper is remounted only after the
+  // reset state update commits, so focus() must run in this post-commit effect.
+  useEffect(() => {
+    if (recoveryCount === 0) {
+      return;
+    }
+    contentRef.current?.focus();
+  }, [recoveryCount]);
+
   return (
     <ErrorBoundary
       {...(onError ? { onError } : {})}
-      {...(onReset ? { onReset } : {})}
+      onReset={(details) => {
+        setRecoveryCount((count) => count + 1);
+        onReset?.(details);
+      }}
       fallbackRender={(props) => <ErrorFallback {...props} />}
     >
-      {children}
+      <div ref={contentRef} className="contents" tabIndex={-1}>
+        {children}
+      </div>
     </ErrorBoundary>
   );
 }
