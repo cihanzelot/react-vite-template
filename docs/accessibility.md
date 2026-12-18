@@ -16,6 +16,8 @@ The shipped UI already follows semantic HTML — keep these patterns as your app
 - **Keep focus visible.** Never remove focus outlines without a replacement (`focus-visible` styles are the safe approach).
 - **Icon-only controls need accessible names** — `aria-label` on the button (enforced by `jsx-a11y/control-has-associated-label`).
 
+The same boundary also covers recovery: after a successful retry, keyboard focus moves to the recovered content container (a `tabIndex={-1}` wrapper with `display: contents` / `className="contents"`), so users land on the restored app UI — complementing the fallback-heading-focus pattern above.
+
 ## Forms
 
 Associate every control with a label, and associate validation messages with the field:
