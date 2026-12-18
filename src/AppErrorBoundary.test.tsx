@@ -81,7 +81,7 @@ describe("AppErrorBoundary", () => {
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
   });
 
-  it("moves focus to the recovered container after a successful retry", async () => {
+  it("focuses the recovered container when the restored view has no heading", async () => {
     const user = userEvent.setup();
     const { Child, stopThrowing } = makeThrowingChild();
 
@@ -96,12 +96,42 @@ describe("AppErrorBoundary", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(screen.getByText("Child rendered")).toBeInTheDocument();
-    // The fallback (and its focused heading) is gone; focus must land on the
-    // recovered container that holds the restored app content.
+    // No heading in the restored view, so focus falls back to the wrapper that
+    // holds the restored app content.
     const recoveredContainer = container.querySelector('[tabindex="-1"]');
     expect(recoveredContainer).toBeInTheDocument();
     expect(document.activeElement).toBe(recoveredContainer);
     expect(recoveredContainer).toContainElement(screen.getByText("Child rendered"));
+  });
+
+  it("moves focus to the recovered heading after a successful retry", async () => {
+    const user = userEvent.setup();
+    const state = { throws: true };
+    const thrownError = new Error("Test boom");
+
+    function ChildWithHeading() {
+      if (state.throws) {
+        throw thrownError;
+      }
+      return <h1>Recovered heading</h1>;
+    }
+
+    render(
+      <AppErrorBoundary>
+        <ChildWithHeading />
+      </AppErrorBoundary>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    state.throws = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    const heading = screen.getByRole("heading", { level: 1, name: "Recovered heading" });
+    expect(heading).toBeInTheDocument();
+    // The first heading in the restored view receives focus so screen readers
+    // announce it. The display:contents wrapper is never the target: browsers
+    // refuse to focus it programmatically.
+    expect(document.activeElement).toBe(heading);
   });
 
   it("keeps focus on the body on initial mount when nothing throws", () => {
