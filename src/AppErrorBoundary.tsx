@@ -24,26 +24,35 @@ function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gray-50 p-8 text-center">
+    // Dark-mode counterparts use Tailwind v4's default `dark:` variant
+    // (prefers-color-scheme) — no configuration needed. Contrast pairs stay
+    // WCAG AA compliant in both schemes (e.g. gray-400 on gray-950 ≈ 6.6:1).
+    <div className="flex min-h-screen flex-col items-center justify-center bg-gray-50 p-8 text-center dark:bg-gray-950">
       {/* role="alert" is scoped to the message only: an alert is an assertive,
           atomic live region, so keeping the interactive controls and the DEV
           stack trace out of it prevents screen readers from reading them as
           part of the announcement. Keyboard focus still moves to the heading
           inside the region (see the effect above). */}
       <div role="alert">
-        <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold text-gray-900">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-3xl font-bold text-gray-900 dark:text-gray-100"
+        >
           Something went wrong
         </h1>
-        <p className="mt-4 text-gray-600">An unexpected error occurred while rendering the app.</p>
+        <p className="mt-4 text-gray-600 dark:text-gray-400">
+          An unexpected error occurred while rendering the app.
+        </p>
       </div>
       {import.meta.env.DEV && (
-        <pre className="mt-4 max-w-xl overflow-auto text-left text-sm text-red-700">
+        <pre className="mt-4 max-w-xl overflow-auto text-left text-sm text-red-700 dark:text-red-400">
           {getErrorMessage(error)}
         </pre>
       )}
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <button
-          className="cursor-pointer rounded bg-gray-900 px-4 py-2 text-white hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
+          className="cursor-pointer rounded bg-gray-900 px-4 py-2 text-white hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-200 dark:focus-visible:outline-gray-100"
           type="button"
           onClick={resetErrorBoundary}
         >
@@ -52,7 +61,7 @@ function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
         {/* Escape hatch for deterministic errors: retry re-renders the same
             children, so a persistent failure needs a fresh document. */}
         <button
-          className="cursor-pointer rounded px-4 py-2 text-gray-700 hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
+          className="cursor-pointer rounded px-4 py-2 text-gray-700 hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:focus-visible:outline-gray-100"
           type="button"
           onClick={() => {
             window.location.reload();
