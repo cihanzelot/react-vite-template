@@ -52,6 +52,7 @@ The `jsx-a11y` plugin is enabled in `.oxlintrc.json`. Policy: **rules that detec
 | `jsx-a11y/alt-text`                                                     | `<img>` without alt text                                                  |
 | `jsx-a11y/anchor-has-content`                                           | Empty links (nothing to click or read)                                    |
 | `jsx-a11y/aria-props` / `aria-proptypes`                                | Invalid or misspelled ARIA attributes                                     |
+| `jsx-a11y/aria-role`                                                    | Invalid or misspelled ARIA role values                                    |
 | `jsx-a11y/click-events-have-key-events`, `mouse-events-have-key-events` | Clickable non-interactive elements without keyboard support               |
 | `jsx-a11y/control-has-associated-label`                                 | Controls without an accessible name                                       |
 | `jsx-a11y/heading-has-content`                                          | Empty headings                                                            |
