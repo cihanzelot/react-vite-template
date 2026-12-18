@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -317,6 +318,15 @@ describe("AppErrorBoundary", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(onReset).toHaveBeenCalledTimes(1);
+    // react-error-boundary v6 notifies onReset with { reason, args } for
+    // imperative resets: args carry whatever resetErrorBoundary was invoked
+    // with (here, React's synthetic click event), and the payload includes
+    // no error.
+    const [call] = onReset.mock.calls;
+    const details = call?.[0];
+    expect(details?.reason).toBe("imperative-api");
+    const args = details?.reason === "imperative-api" ? details.args : undefined;
+    expect(args).toHaveLength(1);
   });
 
   it("re-renders correctly when props are unchanged or partially changed", () => {
@@ -369,5 +379,149 @@ describe("AppErrorBoundary", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Replace to build your app.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("supports recovery, a second failure, and a second recovery", async () => {
+    const user = userEvent.setup();
+    const state = { throws: true };
+    const thrownError = new Error("Test boom");
+
+    // The changing prop forces the child to re-execute on re-render: the
+    // React Compiler memoizes unchanged props, so a nonce-free re-render
+    // would skip the body that throws.
+    function Child({ nonce }: { nonce: number }) {
+      if (state.throws) {
+        throw thrownError;
+      }
+      return <p>Child rendered {nonce}</p>;
+    }
+
+    const { rerender } = render(
+      <AppErrorBoundary>
+        <Child nonce={0} />
+      </AppErrorBoundary>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    // First recovery.
+    state.throws = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByText("Child rendered 0")).toBeInTheDocument();
+
+    // Failure after a successful recovery: recoveryCount must exceed 1 —
+    // a boolean flag would keep the fallback working but break the focus
+    // effect that is keyed on the counter.
+    state.throws = true;
+    rerender(
+      <AppErrorBoundary>
+        <Child nonce={1} />
+      </AppErrorBoundary>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    // Second recovery: children render again and the fallback is gone.
+    state.throws = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByText("Child rendered 1")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the fallback when the onReset callback throws", async () => {
+    const user = userEvent.setup();
+    const { Child, stopThrowing } = makeThrowingChild();
+    const onReset = vi.fn<OnResetCallback>(() => {
+      throw new Error("Reset callback failed");
+    });
+
+    render(
+      <AppErrorBoundary onReset={onReset}>
+        <Child />
+      </AppErrorBoundary>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    stopThrowing();
+    // Pins react-error-boundary v6 semantics: onReset runs before the
+    // boundary clears its caught state, so a throwing callback prevents the
+    // reset and the fallback stays. Reset callbacks must not throw (see
+    // docs/error-handling.md).
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(onReset).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText("Child rendered")).not.toBeInTheDocument();
+  });
+
+  it("renders an empty error display for an object without a string message", () => {
+    // getErrorMessage keys on a string `message` property: an object whose
+    // message is not a string yields undefined, so the DEV-only error display
+    // renders an empty <pre> (complementing the string-throw test above).
+    function ThrowingObjectChild(): never {
+      throw { message: 42 };
+    }
+
+    const { container } = render(
+      <AppErrorBoundary>
+        <ThrowingObjectChild />
+      </AppErrorBoundary>,
+    );
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    const errorDisplay = container.querySelector("pre");
+    expect(errorDisplay).not.toBeNull();
+    expect(errorDisplay?.textContent).toBe("");
+  });
+
+  it("lets an inner boundary recover without activating the outer boundary", async () => {
+    const user = userEvent.setup();
+    const state = { throws: true };
+    const onErrorOuter = vi.fn<OnErrorCallback>();
+    const onErrorInner = vi.fn<OnErrorCallback>();
+
+    function Inner() {
+      if (state.throws) {
+        throw new Error("Inner boom");
+      }
+      return <p>Inner rendered</p>;
+    }
+
+    // Composition pattern documented in docs/error-handling.md: nested
+    // boundaries isolate failures — the inner one catches and recovers on its
+    // own while the outer boundary never activates.
+    render(
+      <AppErrorBoundary onError={onErrorOuter}>
+        <AppErrorBoundary onError={onErrorInner}>
+          <Inner />
+        </AppErrorBoundary>
+      </AppErrorBoundary>,
+    );
+
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(onErrorInner).toHaveBeenCalledTimes(1);
+    expect(onErrorOuter).not.toHaveBeenCalled();
+
+    state.throws = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(screen.getByText("Inner rendered")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(onErrorOuter).not.toHaveBeenCalled();
+  });
+
+  it("keeps focus management correct under StrictMode", () => {
+    const { Child } = makeThrowingChild();
+
+    // StrictMode double-invokes effects on mount. The fallback focus effect
+    // is idempotent, and the recovery effect's mount guard survives the
+    // double mount (recoveryCount stays 0), so focus lands on the heading.
+    render(
+      <StrictMode>
+        <AppErrorBoundary>
+          <Child />
+        </AppErrorBoundary>
+      </StrictMode>,
+    );
+
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
   });
 });
