@@ -24,14 +24,18 @@ function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
   }, []);
 
   return (
-    <div
-      className="flex min-h-screen flex-col items-center justify-center bg-gray-50 p-8 text-center"
-      role="alert"
-    >
-      <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold text-gray-900">
-        Something went wrong
-      </h1>
-      <p className="mt-4 text-gray-600">An unexpected error occurred while rendering the app.</p>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-gray-50 p-8 text-center">
+      {/* role="alert" is scoped to the message only: an alert is an assertive,
+          atomic live region, so keeping the interactive controls and the DEV
+          stack trace out of it prevents screen readers from reading them as
+          part of the announcement. Keyboard focus still moves to the heading
+          inside the region (see the effect above). */}
+      <div role="alert">
+        <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold text-gray-900">
+          Something went wrong
+        </h1>
+        <p className="mt-4 text-gray-600">An unexpected error occurred while rendering the app.</p>
+      </div>
       {import.meta.env.DEV && (
         <pre className="mt-4 max-w-xl overflow-auto text-left text-sm text-red-700">
           {getErrorMessage(error)}
@@ -63,7 +67,12 @@ function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
 
 export function AppErrorBoundary({ children, onError, onReset }: AppErrorBoundaryProps) {
   const contentRef = useRef<HTMLDivElement>(null);
-  const [recoveryCount, setRecoveryCount] = useState(0);
+  // Counts reset attempts, not successful recoveries: react-error-boundary
+  // runs onReset before clearing its caught state, so a throwing onReset
+  // callback keeps the fallback on screen while the counter still advances
+  // (docs/error-handling.md). The focus effect stays inert during a failed
+  // reset because the children are unmounted then (contentRef is null).
+  const [resetCount, setResetCount] = useState(0);
 
   // After a reset, move keyboard focus into the restored view so users land on
   // the new app UI (see docs/accessibility.md). Skipped on initial mount.
@@ -78,7 +87,7 @@ export function AppErrorBoundary({ children, onError, onReset }: AppErrorBoundar
   // This must run post-commit: react-error-boundary v6 unmounts the children
   // while the fallback is shown, so the ref is null during onReset.
   useEffect(() => {
-    if (recoveryCount === 0) {
+    if (resetCount === 0) {
       return;
     }
     const content = contentRef.current;
@@ -100,7 +109,7 @@ export function AppErrorBoundary({ children, onError, onReset }: AppErrorBoundar
     if (document.activeElement !== target) {
       content.focus();
     }
-  }, [recoveryCount]);
+  }, [resetCount]);
 
   return (
     <ErrorBoundary
@@ -109,7 +118,7 @@ export function AppErrorBoundary({ children, onError, onReset }: AppErrorBoundar
       // key must be omitted entirely when no callback is provided.
       {...(onError ? { onError } : {})}
       onReset={(details) => {
-        setRecoveryCount((count) => count + 1);
+        setResetCount((count) => count + 1);
         onReset?.(details);
       }}
       fallbackRender={(props) => <ErrorFallback {...props} />}
