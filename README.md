@@ -2,7 +2,7 @@
 
 A minimal, modern, opinionated React foundation. It gives you a small, working baseline — React 19, Vite 8, strict TypeScript, Tailwind CSS v4, Vitest, and Oxc tooling — without imposing architecture on your app.
 
-**Contents:** [Why this template?](#-why-this-template) · [Getting started](#-getting-started) · [Features](#-features) · [Tech stack](#-tech-stack) · [What's included?](#-whats-included) · [What's intentionally not included?](#-whats-intentionally-not-included) · [Why pnpm?](#-why-pnpm) · [Available commands](#-available-commands) · [Testing](#-testing) · [Code quality](#-code-quality) · [React Compiler](#-react-compiler) · [Error boundaries](#-error-boundaries) · [Project structure](#-project-structure) · [Customizing the template](#-customizing-the-template) · [Updating dependencies](#-updating-dependencies) · [License](#-license)
+**Contents:** [Why this template?](#-why-this-template) · [Getting started](#-getting-started) · [Features](#-features) · [Tech stack](#-tech-stack) · [What's included?](#-whats-included) · [What's intentionally not included?](#-whats-intentionally-not-included) · [Why pnpm?](#-why-pnpm) · [Available commands](#-available-commands) · [Troubleshooting](#-troubleshooting) · [Testing](#-testing) · [Code quality](#-code-quality) · [React Compiler](#-react-compiler) · [Error boundaries](#-error-boundaries) · [Project structure](#-project-structure) · [Customizing the template](#-customizing-the-template) · [Updating dependencies](#-updating-dependencies) · [License](#-license)
 
 ## 💡 Why this template?
 
@@ -83,7 +83,7 @@ Exact installed versions are locked in `pnpm-lock.yaml`; the semver ranges in `p
 ## ✅ What's included?
 
 - A working starter app: `src/main.tsx`, `src/App.tsx`, `src/AppErrorBoundary.tsx`, `src/index.css`
-- Passing sample tests (`src/App.test.tsx`, `src/AppErrorBoundary.test.tsx`, `src/TestingPatterns.test.tsx`) and Vitest setup (`src/test/setup.ts`)
+- Passing sample tests (`src/App.test.tsx`, `src/AppErrorBoundary.test.tsx`, `src/main.test.tsx`, `src/TestingPatterns.test.tsx`) and Vitest setup (`src/test/setup.ts`)
 - Build/test config: `vite.config.ts`, `vitest.config.ts`, solution-style `tsconfig.json` (references `tsconfig.app.json` + `tsconfig.node.json`)
 - Tooling config: `.oxlintrc.json`, `.oxfmtrc.json`, `knip.json`
 - Environment pinning: `.nvmrc`, `.npmrc` (`engine-strict=true`), `packageManager` field
@@ -138,6 +138,15 @@ This template uses pnpm 12.29.0 and the repository is tested with pnpm. Switchin
 | `pnpm run fix`           | `lint:fix` followed by `format`                                                                                              |
 | `pnpm run knip`          | Detect unused files, exports, and dependencies                                                                               |
 | `pnpm run audit`         | Run `pnpm audit` against the dependency tree for known vulnerability reports                                                 |
+
+## 🧯 Troubleshooting
+
+Common setup problems and their fixes. Version requirements are pinned in `.nvmrc`, `engines`, and `packageManager` (see [Getting started](#-getting-started)).
+
+- **`pnpm install` fails with an engine mismatch** — the project requires Node.js 26.x and pnpm 12.29.0, and `engine-strict=true` makes a mismatch fail fast instead of warning. Check `node -v` and `pnpm -v`; switch Node with your version manager (`.nvmrc` is the reference) and pnpm via Corepack (`corepack enable` picks up the pinned version from `packageManager`).
+- **Install fails or native binaries are missing after switching OS** — `node_modules` contains platform-specific native binaries (oxlint, oxfmt, rolldown, `oxc-transform-react`) and is not portable between Windows, WSL, and Linux. Delete `node_modules` and run `pnpm install` again on the new OS.
+- **`pnpm install --frozen-lockfile` fails (lockfile out of date)** — `package.json` and `pnpm-lock.yaml` disagree (typically after editing dependencies by hand). Run plain `pnpm install`, review the `pnpm-lock.yaml` diff, and commit both files together. Never edit the lockfile by hand.
+- **A check fails on code you did not touch** — usually a dependency drift within a semver range. Run `pnpm audit`, then `pnpm update` (within ranges) and re-run `pnpm check`; deliberate major upgrades follow the policy in [Updating dependencies](#-updating-dependencies).
 
 ## 🧪 Testing
 
@@ -273,6 +282,7 @@ For what a boundary catches (and what it does not), reset and retry semantics, a
 │   ├── App.tsx                # Starter app
 │   ├── AppErrorBoundary.tsx   # App-level error boundary
 │   ├── AppErrorBoundary.test.tsx
+│   ├── main.test.tsx          # Entry guard (#app mount contract)
 │   ├── TestingPatterns.test.tsx # Interaction + async pattern examples
 │   ├── index.css              # Tailwind entry point
 │   └── main.tsx               # React entry (StrictMode, error boundary)
@@ -285,6 +295,8 @@ For what a boundary catches (and what it does not), reset and retry semantics, a
 ├── vite.config.ts             # React + Tailwind plugins, `@` alias
 └── vitest.config.ts           # Merges vite.config.ts, happy-dom + setup file
 ```
+
+The tree is abridged: `CHANGELOG.md`, `LICENSE`, `.editorconfig`, `.gitattributes`, `.npmrc`, `.nvmrc`, `.oxfmtrc.json`, and the GitHub issue/PR templates exist but are not listed.
 
 The `@` alias points to `src/` (configured in `vite.config.ts` and `tsconfig.app.json`):
 
@@ -315,7 +327,7 @@ Adopt a folder only when it holds two or more files that genuinely belong togeth
 
 ## 🎨 Customizing the template
 
-1. Rename the package (`name` in `package.json`) and update the title/description in `index.html`.
+1. Rename the package (`name` in `package.json`), point its `repository.url` at your own repository (it currently references the upstream template), and update the title/description in `index.html`.
 2. Replace `src/App.tsx` with your application.
 3. Add libraries with `pnpm add <package>` when your app needs them (routing, state management, data fetching, UI, E2E, etc.). Runtime libraries land in `dependencies`; build/test tooling belongs in `devDependencies` (`pnpm add -D`). Add each one only when something actually needs it — see "What's intentionally not included" above for what the template leaves out on purpose.
 4. Keep `pnpm check` green locally and `pnpm check:ci` green before pushing (this is what CI runs).
@@ -325,7 +337,7 @@ Adopt a folder only when it holds two or more files that genuinely belong togeth
 
 - `pnpm update` — update dependencies within their semver ranges
 - `pnpm update --latest` — jump to the latest major versions, then review breaking changes
-- Dependabot checks for dependency version updates weekly (`.github/dependabot.yml`); security updates are triggered automatically when eligible vulnerability alerts are detected. Major versions are bumped by hand in `chore/` branches (Dependabot blocks every semver-major update automatically)
+- Dependabot checks for dependency version updates weekly (`.github/dependabot.yml`); security updates are triggered automatically when eligible vulnerability alerts are detected — but ignore rules apply to security updates too, so a fix that requires a major bump is suppressed and must be handled by hand. Major versions are bumped by hand in `chore/` branches (Dependabot blocks every semver-major update automatically)
 - SHA-pinned GitHub Actions do not receive Dependabot vulnerability alerts — the weekly SHA-update PRs keep them current, but action security advisories need manual monitoring
 - `oxc-transform-react` is exact-pinned: bump it only per the **React Compiler → Upgrade procedure** checklist above (single source of truth for the compatibility rules).
 - `knip` is also exact-pinned, so Dependabot cannot propose updates for it — bump it deliberately in a `chore/` branch and run `pnpm knip` to confirm the dead-code report is unchanged.

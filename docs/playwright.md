@@ -62,6 +62,37 @@ Run it:
 pnpm run test:e2e
 ```
 
+## Keeping e2e specs out of the Vitest run
+
+Vitest's default file patterns also match `*.spec.ts` files anywhere in the repository, so `pnpm test` (and therefore `pnpm check` and CI) collects the spec file above and **fails the run** — verified in both states: before `@playwright/test` is installed the import cannot be resolved, and after installation Playwright rejects `test()` being called outside its own runner ("Playwright Test did not expect test() to be called here").
+
+Exclude the e2e directory in `vitest.config.ts`. Setting `exclude` replaces Vitest's built-in list, so keep those entries:
+
+```ts
+test: {
+  environment: "happy-dom",
+  setupFiles: ["./src/test/setup.ts"],
+  exclude: ["**/node_modules/**", "**/dist/**", "e2e/**"],
+  // ...coverage configuration unchanged...
+},
+```
+
+With the exclusion in place, `pnpm test` runs only the unit and component tests — verified passing with the spec file present.
+
+## Interaction tests
+
+The starter screen is static — it has no controls — so the smoke test above verifies rendering only. Once your app has interactive UI, drive it with the same role- and label-based locators (they double as accessibility checks):
+
+```ts
+import { expect, test } from "@playwright/test";
+
+test("increments the counter", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByText("Count: 1")).toBeVisible();
+});
+```
+
 ## Running in CI (optional)
 
 Keep the default CI workflow unchanged and add a **separate** workflow (e.g. `.github/workflows/e2e.yml`) that installs browsers and runs `pnpm run test:e2e` on pull requests to `main`. Pin its actions by SHA like the existing CI workflow, and keep its `permissions` minimal (`contents: read`).

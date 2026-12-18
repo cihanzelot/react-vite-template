@@ -70,6 +70,24 @@ describe("AppErrorBoundary", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the message inside the alert region and the controls outside it", () => {
+    const { Child } = makeThrowingChild();
+
+    render(
+      <AppErrorBoundary>
+        <Child />
+      </AppErrorBoundary>,
+    );
+
+    // An alert is an assertive, atomic live region: the announcement must
+    // carry the message (heading + paragraph) but not the interactive
+    // controls, which screen readers would read as part of it.
+    const alert = screen.getByRole("alert");
+    expect(alert).toContainElement(screen.getByRole("heading", { level: 1 }));
+    expect(alert).not.toContainElement(screen.getByRole("button", { name: "Try again" }));
+    expect(alert).not.toContainElement(screen.getByRole("button", { name: "Reload the page" }));
+  });
+
   it("moves focus to the fallback heading when the boundary activates", () => {
     const { Child } = makeThrowingChild();
 
@@ -146,9 +164,9 @@ describe("AppErrorBoundary", () => {
     );
 
     expect(screen.getByText("Child rendered")).toBeInTheDocument();
-    // Locks the recoveryCount-zero guard in the focus effect: with no reset
-    // yet, recoveryCount is 0 and the effect must skip focusing the recovered
-    // container. If the guard (`if (recoveryCount === 0) return;`) is removed,
+    // Locks the resetCount-zero guard in the focus effect: with no reset
+    // yet, resetCount is 0 and the effect must skip focusing the recovered
+    // container. If the guard (`if (resetCount === 0) return;`) is removed,
     // focus moves to the container on initial mount and this fails.
     expect(document.activeElement).toBe(document.body);
   });
@@ -428,7 +446,7 @@ describe("AppErrorBoundary", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByText("Child rendered 0")).toBeInTheDocument();
 
-    // Failure after a successful recovery: recoveryCount must exceed 1 —
+    // Failure after a successful recovery: resetCount must exceed 1 —
     // a boolean flag would keep the fallback working but break the focus
     // effect that is keyed on the counter.
     state.throws = true;
@@ -533,7 +551,7 @@ describe("AppErrorBoundary", () => {
 
     // StrictMode double-invokes effects on mount. The fallback focus effect
     // is idempotent, and the recovery effect's mount guard survives the
-    // double mount (recoveryCount stays 0), so focus lands on the heading.
+    // double mount (resetCount stays 0), so focus lands on the heading.
     render(
       <StrictMode>
         <AppErrorBoundary>
@@ -542,6 +560,39 @@ describe("AppErrorBoundary", () => {
       </StrictMode>,
     );
 
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+  });
+
+  it("keeps recovery focus management correct under StrictMode", async () => {
+    const user = userEvent.setup();
+    const state = { throws: true };
+    const thrownError = new Error("Test boom");
+
+    function Child() {
+      if (state.throws) {
+        throw thrownError;
+      }
+      return <h1>Recovered heading</h1>;
+    }
+
+    render(
+      <StrictMode>
+        <AppErrorBoundary>
+          <Child />
+        </AppErrorBoundary>
+      </StrictMode>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    state.throws = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    // The activation test above only covers the mount path; this pins the
+    // recovery path under StrictMode: after the reset, focus must land on the
+    // recovered heading exactly as it does outside StrictMode.
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Recovered heading" }),
+    ).toBeInTheDocument();
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
   });
 });
