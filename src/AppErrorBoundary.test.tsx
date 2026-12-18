@@ -544,4 +544,37 @@ describe("AppErrorBoundary", () => {
 
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
   });
+
+  it("keeps recovery focus management correct under StrictMode", async () => {
+    const user = userEvent.setup();
+    const state = { throws: true };
+    const thrownError = new Error("Test boom");
+
+    function Child() {
+      if (state.throws) {
+        throw thrownError;
+      }
+      return <h1>Recovered heading</h1>;
+    }
+
+    render(
+      <StrictMode>
+        <AppErrorBoundary>
+          <Child />
+        </AppErrorBoundary>
+      </StrictMode>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    state.throws = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    // The activation test above only covers the mount path; this pins the
+    // recovery path under StrictMode: after the reset, focus must land on the
+    // recovered heading exactly as it does outside StrictMode.
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Recovered heading" }),
+    ).toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+  });
 });
