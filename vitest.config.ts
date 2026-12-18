@@ -1,4 +1,7 @@
 import { mergeConfig } from "vite";
+// vite.config.ts must stay a plain config object (not a factory function):
+// this file imports it as a value and merges it. If it ever becomes
+// defineConfig(({ command }) => ...), update this file to match.
 import viteConfig from "./vite.config.ts";
 import { defineConfig } from "vitest/config";
 

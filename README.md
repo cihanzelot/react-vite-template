@@ -2,6 +2,8 @@
 
 A minimal, modern, opinionated React foundation. It gives you a small, working baseline — React 19, Vite 8, strict TypeScript, Tailwind CSS v4, Vitest, and Oxc tooling — without imposing architecture on your app.
 
+**Contents:** [Why this template?](#-why-this-template) · [Getting started](#-getting-started) · [Features](#-features) · [Tech stack](#-tech-stack) · [What's included?](#-whats-included) · [What's intentionally not included?](#-whats-intentionally-not-included) · [Why pnpm?](#-why-pnpm) · [Available commands](#-available-commands) · [Testing](#-testing) · [Code quality](#-code-quality) · [React Compiler](#-react-compiler) · [Error boundaries](#-error-boundaries) · [Project structure](#-project-structure) · [Customizing the template](#-customizing-the-template) · [Updating dependencies](#-updating-dependencies) · [License](#-license)
+
 ## 💡 Why this template?
 
 - **Small by design.** The baseline contains only what every project needs to run, test, and build. Everything else is yours to add when (and if) your app needs it.
@@ -31,7 +33,7 @@ The dev server is available at `http://localhost:5173`.
 Notes:
 
 - `engines` + `.npmrc` (`engine-strict=true`) make pnpm fail fast on a Node/pnpm version mismatch.
-- Install `node_modules` on the OS where you run the project — platform-specific native binaries (oxlint, oxfmt, esbuild) are not portable between Windows, WSL, and Linux. If you switch OS, delete `node_modules` and run `pnpm install` again.
+- Install `node_modules` on the OS where you run the project — platform-specific native binaries (oxlint, oxfmt, esbuild, rolldown, oxc-transform-react) are not portable between Windows, WSL, and Linux. If you switch OS, delete `node_modules` and run `pnpm install` again.
 
 ### First five minutes
 
@@ -103,8 +105,9 @@ The template deliberately does **not** include:
 - **UI framework** — no component library (plain Tailwind CSS only)
 - **Authentication** — no auth or session handling
 - **Backend** — no API, database, or server code
+- **AGENT.md** — no tracked agent instructions; the `.gitignore` entry excludes it deliberately, so AI-agent operators keep operational rules in a local, untracked file
 
-These are deliberately omitted to keep the foundation small. A minimal baseline is easier to understand, audit, and customize — and every one of the above can be added later with `pnpm add` once your application actually needs it.
+These are deliberately omitted to keep the foundation small. A minimal baseline is easier to understand, audit, and customize — and every one of the above (except AGENT.md, which is a local operator choice) can be added later with `pnpm add` once your application actually needs it.
 
 ## 📦 Why pnpm?
 
@@ -134,6 +137,7 @@ This template uses pnpm 12.29.0 and the repository is tested with pnpm. Switchin
 | `pnpm run test:coverage` | Run the test suite with coverage (`@vitest/coverage-v8`); fails if coverage falls below the thresholds in `vitest.config.ts` |
 | `pnpm run fix`           | `lint:fix` followed by `format`                                                                                              |
 | `pnpm run knip`          | Detect unused files, exports, and dependencies                                                                               |
+| `pnpm run audit`         | Run `pnpm audit` against the dependency tree for known vulnerability reports                                                 |
 
 ## 🧪 Testing
 
@@ -258,7 +262,7 @@ For what a boundary catches (and what it does not), reset and retry semantics, a
 .
 ├── .github/
 │   └── workflows/
-│       └── ci.yml             # GitHub Actions: single job running the CI check + build
+│       └── ci.yml             # GitHub Actions: single job running pnpm check:ci (includes the production build)
 ├── docs/                      # Optional-workflow guides (Playwright, env, a11y, errors)
 ├── public/
 │   └── favicon.svg            # Static assets
@@ -324,6 +328,7 @@ Adopt a folder only when it holds two or more files that genuinely belong togeth
 - Dependabot checks for dependency version updates weekly (`.github/dependabot.yml`); security updates are triggered automatically when eligible vulnerability alerts are detected. Major versions are bumped by hand in `chore/` branches (Dependabot blocks every semver-major update automatically)
 - SHA-pinned GitHub Actions do not receive Dependabot vulnerability alerts — the weekly SHA-update PRs keep them current, but action security advisories need manual monitoring
 - `oxc-transform-react` is exact-pinned: bump it only per the **React Compiler → Upgrade procedure** checklist above (single source of truth for the compatibility rules).
+- `knip` is also exact-pinned, so Dependabot cannot propose updates for it — bump it deliberately in a `chore/` branch and run `pnpm knip` to confirm the dead-code report is unchanged.
 - The Node.js major version (26.x) and the pnpm version are pinned in `engines`, `.nvmrc`, and the `packageManager` field. To change them, update all three together; Corepack will pick up the new pnpm version from `packageManager`.
 
 ## 📄 License
