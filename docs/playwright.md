@@ -27,7 +27,7 @@ Add a script to `package.json`:
 
 ## Minimal configuration
 
-`playwright.config.ts` in the repository root:
+`playwright.config.ts` in the repository root. Add it to `tsconfig.node.json`'s `include` (next to `vite.config.ts` and `vitest.config.ts`) so `pnpm run typecheck` covers it — otherwise only oxlint lints the file:
 
 ```ts
 import { defineConfig } from "@playwright/test";

@@ -15,6 +15,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # Bound hung runs; normal runs finish in ~1-2 minutes.
     steps:
       # Third-party actions are pinned to full commit SHAs for supply-chain
       # safety (immutable references). Dependabot updates these pins weekly

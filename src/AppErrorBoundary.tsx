@@ -1,10 +1,15 @@
-import { ErrorBoundary, getErrorMessage, type FallbackProps } from "react-error-boundary";
+import {
+  ErrorBoundary,
+  getErrorMessage,
+  type FallbackProps,
+  type OnErrorCallback,
+} from "react-error-boundary";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 export interface AppErrorBoundaryProps {
   children: ReactNode;
   /** Notified when the boundary catches an error — wire your error-reporting service here. */
-  onError?: ComponentProps<typeof ErrorBoundary>["onError"];
+  onError?: OnErrorCallback;
   /** Notified when the boundary is reset (e.g. "Try again" pressed) — e.g. to clear state tied to the failed render. */
   onReset?: NonNullable<ComponentProps<typeof ErrorBoundary>["onReset"]>;
 }
@@ -86,6 +91,9 @@ export function AppErrorBoundary({ children, onError, onReset }: AppErrorBoundar
 
   return (
     <ErrorBoundary
+      // Conditional spread, not onError={onError}: exactOptionalPropertyTypes
+      // forbids passing an explicit `undefined` to an optional prop, so the
+      // key must be omitted entirely when no callback is provided.
       {...(onError ? { onError } : {})}
       onReset={(details) => {
         setRecoveryCount((count) => count + 1);
